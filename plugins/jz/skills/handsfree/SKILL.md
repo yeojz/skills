@@ -56,8 +56,10 @@ Put these lines in the subagent's brief, and in every phase brief under
 ```text
 Your owner is handsfree. Write each round of questions to
 <absolute run folder>/round-<N>-questions.md, with no recommendation in it,
-and your recommendations to round-<N>-recommendations.md, then stop and
-reply "round <N> written". You are started again with round-<N>-answers.md.
+and your recommendations to round-<N>-recommendations.md, starting it with
+a line "Model family: <your model's family without the version, such as Opus
+or Sonnet; Codex for an OpenAI model when you are unsure of its family>".
+Then stop and reply "round <N> written". You are started again with round-<N>-answers.md.
 A sign-off is never asked here: report "ready for sign-off" and stop.
 ```
 
@@ -65,7 +67,9 @@ A worker that stops on a fork keeps building what doesn't depend on it.
 Forks that arrive together share one round. Under `factory`, have a light
 tier subagent copy the job's fork file into the two round files, the
 builder's recommendation and its reasons into the recommendations file only,
-so this session reads the question before any recommendation.
+so this session reads the question before any recommendation. The
+recommendations file starts with the builder's `Model family:` line when the
+fork file carries one, and `Model family: unreported` when it does not.
 
 A fork below the ADR tier under `coordinate` or `factory` follows that
 skill's own rule. A design question that comes up in this session itself is
@@ -163,7 +167,10 @@ A2: object. R2 names two tenants.
 Save that as `round-<N>-answers.md`. Append one row per decided question to
 `decisions.tsv`: the next `D<n>`, the round, the question with its lettered
 options, the tier, the three picks with `none` where no second opinion was
-asked, each pick with the family that made it, such as `B (Claude)`, the
+asked, each pick with the model family of the session that made it and no
+version, such as `B (Opus)`: your own model's family, and the worker's and
+each second opinion's from their `Model family` lines, with `unreported`
+where a session gave none, never a guess; then the
 decision, and the reason. The file is append-only.
 
 Start the asking skill again with the answers file: a fresh subagent that

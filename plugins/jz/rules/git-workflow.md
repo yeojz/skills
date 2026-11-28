@@ -18,8 +18,7 @@
 - Open PRs as drafts unless told otherwise.
 
 - Commit as the identity whose credentials push the commit: the owner when the session pushes with the owner's own SSH key or token, otherwise the identity the harness configured. Never set another person's name or email as the author.
-- Attribution follows the harness. A co-author trailer the harness supplies is kept on the commit; never invent one, and never name a person as co-author who did not ask for it.
-- Never add an agent session link to a commit message or PR body yourself; keep one only when it is part of the attribution the harness supplies.
+- Add attribution lines, such as a co-author trailer or an agent session link, only as the host's own instructions give them; its attribution setting decides whether there are any. Never invent one, and never name a person as co-author who did not ask for it.
 
 - Never stage `.claude/`, `docs/plans/` or `.plans/`.
 - Stage only the files you changed for this task. Never `git add -A` blindly.

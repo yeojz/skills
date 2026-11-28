@@ -86,8 +86,10 @@ On a yes, set the spec's status line to `criteria signed off <YYYY-MM-DD>`.
 A brief that says the owner is `handsfree` names a run folder. The lettered
 check options of Step 3 go there instead of the reply: the questions,
 options and facts in `round-<N>-questions.md` with no recommendation, each
-marked `Tier: ADR` or `Tier: below`, and one recommendation line per
-question in `round-<N>-recommendations.md`. Then stop and reply "round <N>
+marked `Tier: ADR` or `Tier: below`, and, after a `Model family:` line
+naming your model's family without the version (Codex for an OpenAI model
+when you are unsure), one recommendation line per question in
+`round-<N>-recommendations.md`. Then stop and reply "round <N>
 written". Started again with `round-<N>-answers.md`, apply it and continue
 from the table written so far.
 

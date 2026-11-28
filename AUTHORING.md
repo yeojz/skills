@@ -201,7 +201,7 @@ check that fails, then a test, with prose last.
 | A flow continues from its folder after a compaction, not from the summary | `pre-compact.sh`, PreCompact, and `resume-after-compact.sh`, SessionStart `compact`, name the folder of each flow whose `flow.md` carries the compacting session's id; nothing makes a flow write that file, the flow skills state it |
 | Skills, rules, agents, templates and manifests are well formed | `validate.sh`, in CI |
 | A SKILL.md stays under 300 lines | `validate.sh`, in CI |
-| Open as draft, mark ready only after the gate is green | `pr` Ready section: ready is flipped only when a go-ahead or brief named it, `verify` passed on the pushed head and no check has failed; no hook yet |
+| Open as draft, mark ready only after the gate is green, and back to draft while it is reworked | `pr` Ready section: ready is flipped only when a go-ahead or brief named it, `verify` passed on the pushed head and no check has failed; `pr` Back to draft and the `review` comments mode flip it back for rework; no hook yet |
 | A factory job moves only on evidence, and never by a session's word | `skills/factory/scripts/job`: the only writer of `job.json`, which refuses a stage move its header lines and head commit do not support |
 | A branch cannot edit the checks, the criteria or the spec it is judged by, or files outside its step's Owns | `skills/factory/scripts/gate`: reads the spec and `factory.json` from the base ref and fails a protected path edit or a file outside Owns |
 | The factory never merges into a default branch | `skills/factory/scripts/job merge` refuses a protected base; the `protect-default-branches` guard denies a merge an agent types |

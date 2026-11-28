@@ -104,7 +104,7 @@ Then message the coordinator with the three lines and the report's path, and not
 
 - Work only on this branch in this worktree; never on the default branch.
 - Rebase onto the default branch; never merge it in.
-- Open the PR as a draft; mark it ready only after `verify` passes on the pushed head and no check has failed.
+- Open the PR as a draft; mark it ready only after `verify` passes on the pushed head and no check has failed. When a review sends a ready PR back, mark it draft again before the first fix commit.
 - Run the gate and every criterion under Done means and paste their output with exit codes; never say done, fixed or passing until every criterion reads pass or met.
 - Never weaken, skip or delete a test to reach green; root-cause the failure.
 - Never commit `docs/plans/`, `.claude/` or `.plans/`.

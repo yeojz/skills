@@ -23,6 +23,7 @@ push, a push never becomes a PR, a PR never becomes ready.
 | "commit and push" | Worktree, Commit, Push |
 | "commit, push and open pr" | Worktree, Commit, Push, PR body |
 | "... and mark ready" | the above, then Ready |
+| rework on a ready PR | Back to draft, Commit, Push, then Ready |
 | "write / update the PR description" | PR body |
 | "main has moved, rebase" | Rebase |
 | "PR 12 merged, clean up" | Cleanup |
@@ -61,6 +62,7 @@ the cloud.
   | `gh pr checks <n>`, `gh run view --log-failed` | `pull_request_read` method `get_status`, then `get_job_logs` with `failed_only` |
   | `gh run rerun <id> --failed` | `rerun_failed_jobs` |
   | `gh pr ready <n>` | `update_pull_request` with `draft: false` |
+  | `gh pr ready <n> --undo` | `update_pull_request` with `draft: true` |
   | `gh issue view <n>` | `issue_read`, method `get` and `get_comments` |
   | review threads, a reply | `pull_request_read` method `get_review_comments`, `add_reply_to_pull_request_comment` |
   | Dependabot alerts, advisories | `list_dependabot_alerts`, `get_dependabot_alert`, `list_global_security_advisories` |
@@ -176,6 +178,19 @@ on the pushed head and no check has failed:
 gh pr checks <n>
 gh pr ready <n>
 ```
+
+### Back to draft
+
+When a ready PR needs rework, as `rules/git-workflow.md` defines it, mark it
+draft before the first fix commit, so reviewers are not pulled in while the
+diff is changing. It needs no question.
+
+```bash
+gh pr ready <n> --undo
+```
+
+Then Commit and Push, and mark it ready again through Ready. The go-ahead
+that made it ready still covers that.
 
 ### Rebase
 

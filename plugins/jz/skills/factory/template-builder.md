@@ -95,6 +95,7 @@ COMMIT: <pushed head sha>
 QUESTION: <the one decision needed, in one sentence>
 RECOMMEND: <the option you recommend and why, in one sentence>
 RISKS: <what could go wrong with it, in one sentence>
+Model family: <your model's family without the version, such as Opus or Sonnet; Codex for an OpenAI model when you are unsure of its family>
 
 ## Summary
 

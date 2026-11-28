@@ -21,7 +21,7 @@ def red_line(context):
         return "publishing a package"
     if context.runs("gh", "release", "create"):
         return "creating a GitHub release"
-    if context.runs("git", "push") and (context.flag(r"--tags|--follow-tags") or "refs/tags/" in context.text):
+    if any(piece.flag(r"--tags|--follow-tags") or "refs/tags/" in piece.text for piece in context.running("git", "push")):
         return "pushing tags"
     if context.has("terraform", "apply"):
         return "terraform apply"

@@ -22,12 +22,12 @@ UNPINNED_FORCE = r"--force|-[A-Za-z]*f[A-Za-z]*|--force-with-lease(?:=\S*)?|--fo
 
 
 def check(context):
-    if context.runs("gh", "pr", "create") and not context.flag(r"--draft|-[A-Za-z]*d[A-Za-z]*"):
+    if any(not piece.flag(r"--draft|-[A-Za-z]*d[A-Za-z]*") for piece in context.running("gh", "pr", "create")):
         return Ask("gh pr create without --draft opens a pull request ready for review; confirm first, or open it as a draft.")
-    if context.runs("gh", "pr", "ready") and not context.flag("--undo"):
+    if any(not piece.flag("--undo") for piece in context.running("gh", "pr", "ready")):
         return Ask("gh pr ready signals reviewers; confirm before marking a pull request ready.")
-    if context.runs("git", "push"):
-        unpinned = re.sub(PINNED_LEASE, "", context.text)
+    for piece in context.running("git", "push"):
+        unpinned = re.sub(PINNED_LEASE, "", piece.text)
         if re.search(r"(?<!\S)(?:%s)(?!\S)" % UNPINNED_FORCE, unpinned):
             return Ask("git push with a force option not pinned to the sha it replaces can discard commits on the remote; "
                        "confirm first, or use --force-with-lease=<branch>:<sha>.")

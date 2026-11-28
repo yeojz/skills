@@ -180,6 +180,8 @@ The work set is threads neither resolved nor outdated. For each: judge it
 against the code first (valid, already addressed, or wrong); change the code
 only if valid; reply either way with what changed or the line that refutes
 it (`gh api repos/<o>/<r>/pulls/<n>/comments -f body=... -F in_reply_to=<id>`).
+When the PR is ready and a thread or a Defect below needs a code change,
+mark it back to draft first, through the `pr` skill's Back to draft.
 Never resolve a thread you disagreed with. Run `verify` on any fix, then
 re-fetch and report the remaining unresolved, non-outdated count, each
 thread left open with its reason, and each check still red with its class.

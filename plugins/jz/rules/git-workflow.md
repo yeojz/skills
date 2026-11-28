@@ -29,6 +29,7 @@
 - Push a branch without asking; it can be withdrawn. Force-push only with `--force-with-lease=<branch>:<sha>`, which fails safe and needs no question. Marking a PR ready and any other force push need a go-ahead that names them, and one go-ahead covers everything it names.
 - Never push to the default branch, `main`, `master`, `develop`, `trunk` or whatever `origin/HEAD` names, and never merge a PR or arm auto-merge, even when asked; the owner merges on GitHub. The `protect-default-branches` guard denies both.
 - Mark a PR ready only when the go-ahead or the brief named it, and only after `verify` passes on the pushed head and no check has failed.
+- When a ready PR needs rework, mark it back to draft before the first fix commit, and mark it ready again under the rule above once the fix is pushed; the go-ahead that made it ready still covers that. Rework is a change to the diff because a review asked for one, a check failed on a defect, or the scope changed; a rebase or a rerun of a flaky check is not.
 - Never force-push without first stating exactly which commits will be discarded.
 - Never rewrite history that is already on a shared branch without asking.
 - Do not generate a CHANGELOG or migration guide unless asked.

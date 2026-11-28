@@ -55,7 +55,7 @@ echo "not a claude directory" > "$FIXTURE/src/.claudette"
 fixgit() { git -C "$FIXTURE" -c user.email=dev@example.com -c user.name=dev "$@"; }
 
 printf '\nthe dispatcher\n'
-run all '"ls -la"'                                   "a line without git or gh is not judged"      allow
+run all '"ls -la"'                                   "a line no guard names is allowed"             allow
 run all '"echo hello"'                               "benign echo"                                allow
 run all '"git status"'                               "read-only git"                              allow
 run all '"gh pr view 5"'                             "read-only gh"                               allow
@@ -104,6 +104,12 @@ remote - '"git pull origin topic"'                   "still denies a pull withou
 remote - '"git rebase FETCH_HEAD"'                   "allows the rebase recovery"                 allow
 remote - '"gh pr merge 5"'                           "still protects the default branch"          deny
 remote - '"git push origin main"'                    "still blocks a push to main"                deny
+remote - '"npm publish"'                             "still denies a red line: npm publish"       deny
+remote - '"pnpm publish"'                            "still denies a red line: pnpm publish"      deny
+remote - '"gh release create v1"'                    "still denies a red line: gh release create" deny
+remote - '"git push --tags"'                         "still denies a red line: push --tags"       deny
+remote - '"terraform apply"'                         "still denies a red line: terraform apply"   deny
+remote - '"pulumi up"'                               "still denies a red line: pulumi up"         deny
 remote none '"git commit -m x"'                      "JZ_GUARDS_SKIP=none runs every guard"       deny
 remote require-pr-skill '"gh pr create --title t"'   "JZ_GUARDS_SKIP replaces the cloud list"     ask
 printf '  %-56s' "JZ_GUARDS_SKIP works outside the cloud"
@@ -266,6 +272,23 @@ run $G '"gh api graphql -f query=\"mutation { enablePullRequestAutoMerge(input: 
 run $G '"gh api graphql -f query=\"query { viewer { login } }\""' "GraphQL query"                   allow "$P"
 run $G '"gh api graphql --input q.graphql"'          "GraphQL from a file is not read, and passes" allow "$P"
 run $G '"echo gh pr merge 5"'                        "the words alone deny: text is text"         deny "$P"
+
+printf '\nred-lines\n'
+# All guards, from a feature branch, so only the red line can deny.
+run all '"npm publish"'                              "npm publish"                                deny "$P"
+run all '"pnpm publish --access public"'             "pnpm publish"                               deny "$P"
+run all '"gh release create v1"'                     "gh release create"                          deny "$P"
+run all '"git push --tags"'                          "push --tags"                                deny "$P"
+run all '"git push --follow-tags origin feature"'    "push --follow-tags"                         deny "$P"
+run all '"git push origin refs/tags/v1"'             "push a tag ref"                             deny "$P"
+run all '"terraform apply -auto-approve"'            "terraform apply"                            deny "$P"
+run all '"pulumi up --yes"'                          "pulumi up"                                  deny "$P"
+run all '"git push origin topic"'                    "an ordinary branch push"                    allow "$P"
+run all '"rm tests/session_test.py"'                 "deleting a test file named session"         allow "$P"
+run all '"npm run build"'                            "npm run build"                              allow "$P"
+run all '"terraform plan"'                           "terraform plan"                             allow "$P"
+run all '"pulumi preview"'                           "pulumi preview"                             allow "$P"
+reason red-lines '"npm publish"' "the reason names the red line and the owner" 'go-ahead' "$P"
 
 printf '\nscan-secrets-before-push\n'
 G=scan-secrets-before-push

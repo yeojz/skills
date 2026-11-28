@@ -11,6 +11,8 @@
     job merge <job-dir>                sync, gate again, merge the step pull request
     job final <spec> [--title <text>]  gate the integration branch, open the final draft pull request
     job status <spec>                  table of every job
+    job lesson <job-dir> <line>        add one line to the run's lessons.md; a duplicate is dropped
+    job brief <spec>                   the end-of-run briefing, at most 100 words, or exit 1 naming its count
 
 This script is the only writer of `job.json` and `run.json`. A move is made
 only when the files the agents and the gate wrote support it; a refusal is
@@ -178,6 +180,12 @@ def stop_on_infrastructure(job, reason):
 def set_aside(job, paths, reason):
     job["question"] = ""
     enter(job, "set-aside", last_round_note(job, paths, reason))
+
+
+def lessons_note(run):
+    """", lessons <path>" when the run has a lessons file, for a line that starts a build round."""
+    path = os.path.join(run.directory, "lessons.md")
+    return ", lessons %s" % run.relative(path) if os.path.isfile(path) else ""
 
 
 def line(verb, job, note=None):
@@ -524,7 +532,8 @@ def command_next(args):
         elif stage == "needs-owner":
             lines.append(line("wait", job))
         elif stage in ACTIVE:
-            lines.append(line("resume", job, "round %d%s" % (job["round"], ", " + job["note"] if job["note"] else "")))
+            lines.append(line("resume", job, "round %d%s%s" % (job["round"], ", " + job["note"] if job["note"] else "",
+                                                               lessons_note(run) if stage == "build" else "")))
         else:
             blocked = unmet_blockers(job, jobs)
             if blocked:
@@ -535,7 +544,7 @@ def command_next(args):
                 lines.append(line("hold", job, "concurrency %d is in use" % run_state["concurrency"]))
             else:
                 in_use += 1
-                lines.append(line("start", job, "step %d" % job["step"]))
+                lines.append(line("start", job, "step %d%s" % (job["step"], lessons_note(run))))
     print("\n".join(lines))
     return 0
 
@@ -800,7 +809,8 @@ def command_advance(args):
             save(directory, job)
             raise
         save(directory, job)
-        print(line("moved", job, "round %d%s" % (job["round"], ", " + job["note"] if job["note"] else "")))
+        print(line("moved", job, "round %d%s%s" % (job["round"], ", " + job["note"] if job["note"] else "",
+                                                   lessons_note(run) if job["stage"] == "build" else "")))
     return 0
 
 
@@ -842,7 +852,7 @@ def command_answer(args):
         job["question"] = ""
         enter(job, "build", "owner answered: %s" % run.relative(os.path.join(directory, name)))
         save(directory, job)
-        print(line("answered", job, "round %d, %s" % (job["round"], name)))
+        print(line("answered", job, "round %d, %s%s" % (job["round"], name, lessons_note(run))))
     return 0
 
 
@@ -1109,6 +1119,106 @@ def command_status(args):
     return 0
 
 
+# lessons and the briefing
+
+BRIEF_CAP = 100
+
+
+def command_lesson(args):
+    run, directory = run_for_job(args.job_dir)
+    text = " ".join(args.line.split())
+    if not text:
+        raise Refusal("the lesson is empty")
+    with locked(run.directory):
+        job = load(directory)
+        if job["stage"] != "build":
+            raise Refusal("%s is at %s; a lesson comes from the builder of a round, at build" % (job["id"], job["stage"]))
+        path = os.path.join(run.directory, "lessons.md")
+        known = []
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as source:
+                known = [entry.rstrip("\n") for entry in source]
+        if text in known:
+            print("lesson %s already in %s" % (job["id"], run.relative(path)))
+            return 0
+        lib.write_atomic(path, "".join(entry + "\n" for entry in known + [text]))
+        print("lesson %s added to %s" % (job["id"], run.relative(path)))
+    return 0
+
+
+def first_lines(path):
+    if not path or not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as source:
+        return [source.readline().strip() for _ in range(6)]
+
+
+def sentence(text):
+    return text if text[-1:] in ".?!" else text + "."
+
+
+def waiting_line(run, directory, job):
+    """The question, the stopping agent's RECOMMEND: and RISKS: lines, and the command to run on approval."""
+    cause = job["history"][-1]["from"] if job["history"] else ""
+    decision = os.path.join(directory, "decision.md")
+    path = None
+    if cause == "build":
+        path = os.path.join(directory, "build.md")
+        if first_lines(path)[:1] == ["STATUS: FORK"]:
+            path = os.path.join(directory, "fork-%d.md" % (next_numbered(directory, "fork") - 1))
+    elif cause == "approve":
+        path = decision
+    found = {}
+    for text in first_lines(path)[1:]:
+        for key in ("RECOMMEND", "RISKS"):
+            if text.startswith(key + ":") and key not in found:
+                found[key] = text[len(key) + 1:].strip()
+    verb = "accept" if cause in ("approve", "merging") and first_lines(decision)[:1] == ["APPROVE"] else "answer"
+    where = run.relative(directory)
+    return "Waiting: %s: %s Recommend: %s Risks: %s On approval: job %s %s --from %s/owner-reply.txt" % (
+        job["id"], sentence(job["question"] or "unknown"), sentence(found.get("RECOMMEND") or "unknown"),
+        sentence(found.get("RISKS") or "unknown"), verb, where, where)
+
+
+def command_brief(args):
+    run, _ = run_for_spec(args.spec)
+    run_state = run.load()
+    jobs = run.jobs()
+    path = os.path.join(run.directory, "lessons.md")
+    lessons = []
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as source:
+            lessons = [entry.strip() for entry in source if entry.strip()]
+
+    def builder_blocked(job):
+        return job["stage"] == "blocked" and job["history"][-1]["from"] == "build"
+
+    def ids(stage):
+        return [job["id"] for job in jobs if job["stage"] == stage]
+
+    lines = ["Merged: %s." % (", ".join(ids("merged")) or "none")]
+    if ids("merge-ready"):
+        lines.append("Merge-ready: %s." % ", ".join(ids("merge-ready")))
+    lines.append("Set aside: %s." % ("; ".join("%s (%s)" % (job["id"], job["note"] or "unknown")
+                                              for job in jobs if job["stage"] == "set-aside") or "none"))
+    lines.append("Lessons added: %s" % (" ".join(sentence(entry) for entry in lessons) or "none."))
+    for job in jobs:
+        if job["stage"] == "needs-owner" or builder_blocked(job):
+            lines.append(waiting_line(run, run.job_directory(job["id"]), job))
+    unfinished = ["%s %s" % (job["id"], job["stage"]) for job in jobs
+                  if job["stage"] in ("planned",) + ACTIVE or (job["stage"] == "blocked" and not builder_blocked(job))]
+    if unfinished:
+        lines.append("Not finished: %s." % ", ".join(unfinished))
+    if run_state["mode"] == "integration":
+        lines.append("Final pull request: %s." % ((run_state["final"] or {}).get("pr") or "none"))
+    text = "\n".join(lines)
+    count = len(text.split())
+    if count > BRIEF_CAP:
+        raise Refusal("the briefing is %d words, over the cap of %d" % (count, BRIEF_CAP))
+    print(text)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(prog="job", description="Record and move the stage of every job in a factory run.")
     commands = parser.add_subparsers(dest="command", metavar="command")
@@ -1154,6 +1264,15 @@ def main():
     status = commands.add_parser("status", help="table of every job")
     status.add_argument("spec")
     status.set_defaults(run=command_status)
+
+    lesson = commands.add_parser("lesson", help="add one line to the run's lessons.md; a duplicate is dropped")
+    lesson.add_argument("job_dir", metavar="job-dir")
+    lesson.add_argument("line")
+    lesson.set_defaults(run=command_lesson)
+
+    brief = commands.add_parser("brief", help="the end-of-run briefing, at most %d words" % BRIEF_CAP)
+    brief.add_argument("spec")
+    brief.set_defaults(run=command_brief)
 
     args = parser.parse_args()
     try:

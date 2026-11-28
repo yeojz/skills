@@ -324,13 +324,13 @@ D27).
 | C18.1 | R18 | The Bash hook, all guards, gets `npm publish`, `pnpm publish`, `gh release create v1`, `git push --tags`, `terraform apply` and `pulumi up` | each is denied with a one-line reason, while `git push origin topic`, `rm tests/session_test.py`, `npm run build`, `terraform plan` and `pulumi preview` are still allowed | test: `H`, section "red-lines", one case per command | pass |
 | C18.2 | R18 | The same six commands with `CLAUDE_CODE_REMOTE=true` | each is denied | test: `H`, section "in a cloud session", case "still denies a red line" per command | pass |
 | C18.3 | R18 | The house rules loaded in every session | exactly one line in `plugins/jz/rules/*.md`, the common rules both sessions load, says to delete no data, sessions or bots and spend no money without the owner's go-ahead naming it | command: `grep -l 'spend no money' plugins/jz/rules/*.md` prints one file and `grep -c 'spend no money'` on it prints 1 | pass |
-| C19.1 | R19 | `job lesson` is given a line for a running job, then the same line again | the run folder's `lessons.md` holds the line once, as one line | test: `F`, case "job lesson adds one line and drops a duplicate" | not written |
-| C19.2 | R19 | A job's round 2 starts or resumes after `job lesson` has written `lessons.md` in its run folder | the line that starts or resumes the build round (`next`'s `start` or `resume` line, or `advance build`) names the path of `lessons.md`; with no `lessons.md` it names none | test: `F`, case "a build round names the lessons file" | not written |
-| C19.3 | R19 | `improve` after a run whose `lessons.md` has entries | `improve` names `lessons.md`, offers each line as a house rule and promotes only those the owner approves, and an eval covers it | command: `grep -F lessons.md plugins/jz/skills/improve/SKILL.md plugins/jz/skills/improve/evals/evals.json` matches in both, and `make validate` exits 0 | fail (no match) |
-| C20.1 | R20 | A run with one job merged, one set aside and one at needs-owner whose stopping file carries `RECOMMEND:` and `RISKS:` lines, and one lesson | `job brief` prints at most 100 words (`wc -w`) naming each job, the set-aside reason, the lesson, and for the waiting job its recommendation, risks and the exact `job answer` or `job accept` command | test: `F`, case "brief names each job within 100 words" | not written |
-| C20.2 | R20 | The waiting job's file has no `RISKS:` line | the brief reads `unknown` for its risks | test: `F`, case "a fact nobody checked reads unknown" | not written |
-| C20.3 | R20 | A run whose stopping files carry `RECOMMEND:` and `RISKS:` lines long enough that the brief would exceed 100 words | `job brief` exits 1 and prints one line naming the word count, and prints no briefing | test: `F`, case "an over-long brief is refused with its word count" | not written |
-| C20.4 | R20 | The factory's end-of-run step | `SKILL.md` gives the report as the `status` table followed by the output of `job brief`, and nothing else | command: `grep -F 'job brief' plugins/jz/skills/factory/SKILL.md` matches | fail (no match) |
+| C19.1 | R19 | `job lesson` is given a line for a running job, then the same line again | the run folder's `lessons.md` holds the line once, as one line | test: `F`, case "job lesson adds one line and drops a duplicate" | pass |
+| C19.2 | R19 | A job's round 2 starts or resumes after `job lesson` has written `lessons.md` in its run folder | the line that starts or resumes the build round (`next`'s `start` or `resume` line, or `advance build`) names the path of `lessons.md`; with no `lessons.md` it names none | test: `F`, case "a build round names the lessons file" | pass |
+| C19.3 | R19 | `improve` after a run whose `lessons.md` has entries | `improve` names `lessons.md`, offers each line as a house rule and promotes only those the owner approves, and an eval covers it | command: `grep -F lessons.md plugins/jz/skills/improve/SKILL.md plugins/jz/skills/improve/evals/evals.json` matches in both, and `make validate` exits 0 | pass |
+| C20.1 | R20 | A run with one job merged, one set aside and one at needs-owner whose stopping file carries `RECOMMEND:` and `RISKS:` lines, and one lesson | `job brief` prints at most 100 words (`wc -w`) naming each job, the set-aside reason, the lesson, and for the waiting job its recommendation, risks and the exact `job answer` or `job accept` command | test: `F`, case "brief names each job within 100 words" | pass |
+| C20.2 | R20 | The waiting job's file has no `RISKS:` line | the brief reads `unknown` for its risks | test: `F`, case "a fact nobody checked reads unknown" | pass |
+| C20.3 | R20 | A run whose stopping files carry `RECOMMEND:` and `RISKS:` lines long enough that the brief would exceed 100 words | `job brief` exits 1 and prints one line naming the word count, and prints no briefing | test: `F`, case "an over-long brief is refused with its word count" | pass |
+| C20.4 | R20 | The factory's end-of-run step | `SKILL.md` gives the report as the `status` table followed by the output of `job brief`, and nothing else | command: `grep -F 'job brief' plugins/jz/skills/factory/SKILL.md` matches | pass |
 | C21.1 | R21 | A declared check that fails on its first run and passes on its second | `GATE: PASS`, the check's row in `checks.md` is marked flaky, and `checks.log` holds both runs | test: `F`, case "a check that passes on its rerun passes as flaky" | pass |
 | C21.2 | R21 | A criterion command that fails on both runs | `GATE: FAIL` naming the criterion, and `checks.log` holds both runs | test: `F`, case "a criterion that fails twice fails with both runs logged" | pass |
 | C22.1 | R22 | The spec template of `grill` and the intake approval template | `template-spec.md` has a `## Task` section, of at most three lines, after the glossary line and before `## Problem`, and `template-approval.md` shows it | command: `python3 -c "t=open('plugins/jz/skills/grill/template-spec.md').read(); assert 0 < t.find('## Task') < t.find('## Problem')"` and `grep -q 'Task' plugins/jz/skills/intake/template-approval.md` both exit 0 | pass |
@@ -483,7 +483,7 @@ D27).
 
 ### Step 13: Per-run lessons
 
-- Status: not started
+- Status: done
 - Serves: R19
 - Blocked by: Step 12
 - Owns: `plugins/jz/skills/factory/template-builder.md`, the lessons part of `plugins/jz/skills/factory/SKILL.md`, the `job lesson` command and the lessons path in the build-round lines of `plugins/jz/skills/factory/scripts/job`, the job script's tests, `plugins/jz/skills/improve/SKILL.md`, the evals of both skills
@@ -495,7 +495,7 @@ D27).
 
 ### Step 14: End-of-run briefing
 
-- Status: not started
+- Status: done
 - Serves: R20
 - Blocked by: Step 13
 - Owns: Steps 9 and 10 of `plugins/jz/skills/factory/SKILL.md`, the `job brief` command of `plugins/jz/skills/factory/scripts/job`, `plugins/jz/skills/factory/template-builder.md`, `plugins/jz/skills/factory/template-approver.md`, the factory's evals

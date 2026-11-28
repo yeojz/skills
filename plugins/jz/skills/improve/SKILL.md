@@ -59,6 +59,16 @@ query), since that's where the owner typed most corrections. In a cloud
 session, list them with `list_pull_requests` (`state: closed`) as the `pr`
 skill's Cloud session section maps `gh`.
 
+**A factory run's lessons**, after a run: each line of
+`docs/plans/factory-<slug>/lessons.md` is a mistake the run saw twice, so
+it is a target with the file and line as its quote. Offer each as a house
+rule proposal in Step 3 (plugin path, `rules/` or the skill it names), and
+promote only the lines the owner approves by number.
+
+```bash
+cat docs/plans/factory-*/lessons.md 2>/dev/null
+```
+
 **Signals**, each recorded with its turn or source:
 
 | Signal | Looks like |

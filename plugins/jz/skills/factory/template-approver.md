@@ -77,6 +77,8 @@ Write `<job directory>/decision.md`, replacing any earlier one:
 APPROVE
 COMMIT: <the head sha you decided on>
 QUESTION: none
+RECOMMEND: <what the owner should do, in one sentence>
+RISKS: <what could go wrong if they do, in one sentence>
 
 ## Summary
 
@@ -97,7 +99,9 @@ QUESTION: none
 
 Line 1 is `APPROVE` or `ESCALATE`, with no label before it. Line 2 is the
 sha from `rev-parse`. Line 3 is `QUESTION: none` on an approval, and the one
-question for the owner on an escalation.
+question for the owner on an escalation. Lines 4 and 5 are `RECOMMEND:`
+and `RISKS:`, one sentence each, on either decision: the owner's briefing
+quotes them when the job waits on them.
 
 ## Forbidden
 

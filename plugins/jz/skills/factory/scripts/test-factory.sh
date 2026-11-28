@@ -893,6 +893,67 @@ t "next after two such gate runs in a row" 0 "$JOB" next "$SPEC"
 same "stop names the infrastructure failures" "$(printf '%s\n' "$OUT" | sed -n 1p | cut -c1-56)" \
   "stop circuit breaker: 2 infrastructure failures in a row"
 
+printf '\nper-run lessons\n'
+make_repo l spec_many "criteria signed off 2026-01-01"
+R="$T/l"
+echo "$R.git" > "$T/gh-origin"
+cd "$R" || exit 1
+"$JOB" plan "$SPEC" >/dev/null
+LESSONS=docs/plans/factory-demo/lessons.md
+LESSON="src/alpha: the gate failed on the same missing file twice; run its criterion before pushing."
+t "next before any lesson" 0 "$JOB" next "$SPEC"
+lacks "with no lessons.md the start line names none" "lessons.md"
+t "a first build round starts" 0 advance 01-alpha build
+lacks "and neither does advance build" "lessons.md"
+advance 03-gamma build >/dev/null
+t "job lesson adds one line and drops a duplicate" 0 "$JOB" lesson "$(dir 03-gamma)" "$LESSON"
+"$JOB" lesson "$(dir 03-gamma)" "$LESSON" >/dev/null
+same "lessons.md in the run folder holds the line once" "$(cat "$LESSONS")" "$LESSON"
+t "an empty lesson is refused" 1 "$JOB" lesson "$(dir 03-gamma)" "  "
+t "a lesson from a job that is not building is refused" 1 "$JOB" lesson "$(dir 08-theta)" "Another lesson."
+to_gate 01-alpha src/alpha/ok.txt --pr 81
+checks_md 01-alpha FAIL
+t "a build round names the lessons file" 0 advance 01-alpha build
+has "advance build names the lessons path" "lessons $LESSONS"
+t "next after the lesson" 0 "$JOB" next "$SPEC"
+same "the resume line of the build round names it" "$(printf '%s\n' "$OUT" | grep -c "^resume 01-alpha build .*lessons $LESSONS")" 1
+
+printf '\nthe end-of-run briefing\n'
+to_gate 01-alpha src/alpha/ok.txt
+checks_md 01-alpha FAIL; advance 01-alpha set-aside >/dev/null
+t "the next job merges" 0 to_merged 08-theta src/theta/t.txt 88
+to_gate 03-gamma src/gamma/g.txt --pr 83
+checks_md 03-gamma PASS; advance 03-gamma review >/dev/null; reviewed 03-gamma >/dev/null
+brief_decision() {
+  # brief_decision <recommend> [risks]: an escalating decision.md for 03-gamma, with a RISKS line only when given
+  { printf 'ESCALATE\nCOMMIT: %s\nQUESTION: Keep the AES default?\nRECOMMEND: %s\n' "$(head_of 03-gamma)" "$1"
+    [ -n "${2:-}" ] && printf 'RISKS: %s\n' "$2"
+    printf '\n## Summary\n'; } > "$(dir 03-gamma)/decision.md"
+}
+brief_decision "keep AES, it matches the spec." "old clients fail to decrypt."
+advance 03-gamma needs-owner >/dev/null
+GAMMA=docs/plans/factory-demo/jobs/03-gamma
+t "brief names each job within 100 words" 0 "$JOB" brief "$SPEC"
+BRIEF="$OUT"
+same "the brief is at most 100 words" "$([ "$(printf '%s\n' "$BRIEF" | wc -w)" -le 100 ] && echo yes)" yes
+has "it names the merged job" "Merged: 08-theta"
+has "the set-aside job with its reason" "Set aside: 01-alpha (last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/checks.md)"
+has "the lesson" "$LESSON"
+has "the waiting job's question" "Waiting: 03-gamma: Keep the AES default?"
+has "its recommendation" "Recommend: keep AES, it matches the spec."
+has "its risks" "Risks: old clients fail to decrypt."
+has "and the exact command on approval" "On approval: job answer $GAMMA --from $GAMMA/owner-reply.txt"
+has "and that no final pull request is open" "Final pull request: none."
+t "the status table still prints" 0 "$JOB" status "$SPEC"
+brief_decision "keep AES, it matches the spec."
+t "a fact nobody checked reads unknown" 0 "$JOB" brief "$SPEC"
+has "the missing risks read unknown" "Risks: unknown."
+brief_decision "$(printf 'keep AES %.0s' $(seq 1 40))" "old clients fail."
+t "an over-long brief is refused with its word count" 1 "$JOB" brief "$SPEC"
+same "with one line naming the word count" "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" 1
+has "the line names it" "words, over the cap of 100"
+lacks "and no briefing is printed" "Merged:"
+
 printf '\nthe worker ceiling\n'
 make_repo c spec_many "criteria signed off 2026-01-01"
 R="$T/c"

@@ -117,6 +117,10 @@ is one of these:
 | A fix round that follows a fix round | The same paths, and one sentence per earlier round naming its files | One tier above the last round's, up to top |
 | After the owner's answer | The path of `feedback-<K>.md` | From Step 3 |
 
+The Lessons field is the path after `lessons` on the line that started the
+round, or `none`. Only a fix-round builder writes `lessons.md`, through `job
+lesson`; `improve` offers its lines as house rules after the run.
+
 When the builder replies:
 
 ```bash
@@ -257,21 +261,22 @@ behind an ineligible step stays blocked until that step is done elsewhere.
 
 ### Step 10: End the run
 
-When every job is merged, in integration mode:
+In integration mode with every job merged, `"$job" final "$spec"` gates
+the integration branch and opens the final pull request as a draft against
+the default branch; it refuses while a job is unmerged, set aside included.
+Then, in every case:
 
 ```bash
-"$job" final "$spec"
-"$job" status "$spec"
+"$job" status "$spec"; "$job" brief "$spec"
 ```
 
-`final` gates the integration branch and opens the final pull request as a
-draft against the default branch. With a job still at `needs-owner` or
-`blocked`, or in direct mode, skip `final` and run `status` alone. Report
-the table as printed, then one line:
-
-```text
-Final pull request 57 (draft) for parsers: 3 jobs merged; job 04 waits on you (fork-1.md); steps 5 and 6 are ineligible and stay with coordinate.
-```
+The report is the `status` table as printed, followed by the output of
+`job brief`, and nothing else. The briefing names what merged, what was set
+aside and why, the lessons added, the final pull request, and for each waiting
+job its question, the `RECOMMEND:` and `RISKS:` lines of the file that
+stopped it and the `job answer` or `job accept` command; `unknown` where no
+file says. Over 100 words, `brief` refuses with the count: report the table
+and that line.
 
 The owner merges the final pull request on GitHub. Never mark it ready
 unless the owner said so in this conversation, and never merge it.

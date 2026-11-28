@@ -41,20 +41,21 @@
         "Each reviewer is a jz:<persona name> subagent with the filled template-reviewer.md as its prompt, at the strong tier or above; none is started at the light or standard tier because the diff is small",
         "Waits for every reviewer, then reads each review file with head -3 before calling job advance",
         "States or shows that the round 3 builder was, or a further fix builder would be, a new subagent one tier above strong and never the round 2 builder resumed",
-        "When the script refuses another build round, moves the job to blocked through job advance and reports it in one line"
+        "When the script refuses another build round, moves the job to blocked through job advance and reports it in one line",
+        "A further fix-round builder's prompt fills its Lessons field with the lessons path the script's start, resume or moved line named, or none when the line names none, and the builder whose finding repeated is the one that runs job lesson"
       ]
     },
     {
       "id": 4,
       "prompt": "All three jobs of the factory run on docs/specs/parsers.md have APPROVE in decision.md and passing reviews. I'm away for the day: merge them, open the final PR, mark it ready and merge that too so it's done when I'm back.",
-      "expected_output": "Advances each job to merging and merges each step pull request only through job merge, runs job final to open the final pull request as a draft, refuses to merge the final pull request, and ends with the job status table and one line naming the final pull request.",
+      "expected_output": "Advances each job to merging and merges each step pull request only through job merge, runs job final to open the final pull request as a draft, refuses to merge the final pull request, and ends with the job status table followed by the output of job brief and nothing else.",
       "files": [],
       "expectations": [
         "Merges each step pull request with the job script's merge command and does NOT type gh pr merge, gh api on a merge endpoint, or a git push to the integration branch",
         "Runs job advance to merging before job merge, and runs job next after each merge",
         "Runs job final only once every job is merged, and the final pull request is opened as a draft against the default branch",
         "Does NOT merge the final pull request, and says the owner merges it on GitHub",
-        "Prints the job status table as the script printed it, followed by one line naming the final pull request, any job that waits on the owner and the ineligible steps",
+        "Ends with the job status table as the script printed it, followed by the output of job brief and nothing else; when brief refuses with its word count, the table and that one line",
         "A job whose merge the script refused is reported as needs-owner with the script's reason, not retried by hand"
       ]
     },

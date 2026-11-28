@@ -29,7 +29,10 @@ and say so.
 
 **Branch first** (not in mode 4), as the `pr` skill's Worktree section
 describes: `fix/deps-patch-<advisory-or-package>`, `chore/deps-bump-<pkg>`,
-`ci/actions-pin-to-sha` or `chore/supply-chain-<setting>`.
+`ci/actions-pin-to-sha` or `chore/supply-chain-<setting>`. In a cloud
+session, stay on the assigned branch and use the GitHub MCP tool for each
+`gh api` call below, as the `pr` skill's Cloud session section says; an
+alert source that cannot be read is reported as unchecked, never as clean.
 
 **Package manager** from the lock file, never assumed; with no lock file,
 the `packageManager` field; otherwise ask. Record its version, because

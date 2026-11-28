@@ -33,7 +33,9 @@ git fetch origin "$base"
 git diff "origin/$base...HEAD" --stat
 ```
 
-The working tree is `git diff HEAD`; a pull request is `gh pr diff <n>`. With
+The working tree is `git diff HEAD`; a pull request is `gh pr diff <n>`. In
+a cloud session, every `gh` call in this skill goes through the GitHub MCP
+tool the `pr` skill's Cloud session section maps it to. With
 no clear scope, a dirty tree means the working tree, a clean one the branch.
 Say which was used.
 

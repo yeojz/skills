@@ -17,6 +17,12 @@ without a hand-over note.
 
 ## Workflow
 
+**Local only.** In a cloud session (`CLAUDE_CODE_REMOTE=true`), start
+nothing: `job` calls `gh` and `git worktree add`, and the run waits on the
+owner from a folder that is never committed. Say so, and offer `implement`
+on the assigned branch, with `scripts/gate --worktree .` and the step's other
+flags run by hand after each step.
+
 Run every command from the main checkout. The two scripts sit beside this
 file:
 

@@ -185,6 +185,9 @@ request ready, a force push, or any other remote write that asks. The guards
 ask the owner for ready and force pushes and deny merges outright, and a
 sign-off is the owner's own reply; nothing else answers any of them.
 `criteria` ends at "ready for sign-off": show the owner its table and wait.
+In a cloud session, commit and push the spec before that wait and put the
+decision lines of Step 9 in the same message, since the run folder is never
+committed and may be gone by the reply.
 On their yes, start `criteria` again with their words so it sets the status
 line. Under `intake`, the owner's approval of the intake spec is that yes.
 

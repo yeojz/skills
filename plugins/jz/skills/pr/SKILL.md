@@ -31,10 +31,55 @@ A push, a draft PR and a force push pinned with
 `--force-with-lease=<branch>:<sha>` need no question beyond the request.
 Ready and any other force push wait for a go-ahead that names them; the
 `confirm-remote-writes` guard asks the host for those, so do not ask again
-in prose. Merging a PR and pushing to the default branch are the owner's;
-`protect-default-branches` guard denies both.
+in prose, except in a cloud session (Cloud session, below). Merging a PR and
+pushing to the default branch are the owner's; `protect-default-branches`
+guard denies both.
 
 ## Workflow
+
+### Cloud session
+
+When `CLAUDE_CODE_REMOTE=true`, `rules/cloud/git-workflow-cloud.md` applies
+and these lines replace the parts of the sections below they name. A skill
+that says to branch as the Worktree section describes means this section in
+the cloud.
+
+- **Worktree**: skip it. Work on the branch the session was assigned, in the
+  primary working directory; never create a worktree, rename the branch or
+  switch to another. On the default branch, stop and say so.
+- **`gh`** is not there. Use the GitHub MCP tool the session lists for the
+  same call; for a public repository with no such tool, `WebFetch` the
+  `api.github.com` URL that `gh api` would call. Never report "no PR" or
+  "no alerts" because a call could not be made; say it could not be checked.
+
+  | `gh` call | GitHub MCP tool |
+  |---|---|
+  | `gh pr view <branch>` | `list_pull_requests` with `head: <owner>:<branch>` |
+  | `gh pr view <n>`, `gh pr diff <n>` | `pull_request_read`, method `get` or `get_diff` |
+  | `gh pr create --draft` | `create_pull_request` with `draft: true` |
+  | `gh pr edit <n> --body-file` | `update_pull_request` with `body` |
+  | `gh pr checks <n>`, `gh run view --log-failed` | `pull_request_read` method `get_status`, then `get_job_logs` with `failed_only` |
+  | `gh run rerun <id> --failed` | `rerun_failed_jobs` |
+  | `gh pr ready <n>` | `update_pull_request` with `draft: false` |
+  | `gh issue view <n>` | `issue_read`, method `get` and `get_comments` |
+  | review threads, a reply | `pull_request_read` method `get_review_comments`, `add_reply_to_pull_request_comment` |
+  | Dependabot alerts, advisories | `list_dependabot_alerts`, `get_dependabot_alert`, `list_global_security_advisories` |
+
+- **PR body**: open a PR only when the owner asked for one; a brief or
+  another skill naming it is not the owner asking.
+- **Ready**, and any force push not pinned to a sha: ask the owner in prose
+  and wait, even when the go-ahead or brief named it; no guard asks in the
+  cloud.
+- **A rejected push**: `git fetch origin <branch>`, `git rebase FETCH_HEAD`,
+  then push again without force. Never merge `FETCH_HEAD` in.
+- **Cleanup**: run its checks, then stop and report. Skip the worktree
+  removal and both branch deletes; the cloud environment owns the branch.
+- **Waiting on the owner**: the filesystem may be gone by the reply. Before
+  ending a turn on a question, commit and push the spec and any other
+  tracked file the answer resumes from, through Commit and Push.
+  `docs/plans/` is never committed, so the question itself carries what the
+  reply needs; on resume, rebuild a missing notes folder from the spec, the
+  branch and the conversation.
 
 ### Worktree
 

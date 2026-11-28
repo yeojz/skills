@@ -33,8 +33,8 @@ and run the `criteria` skill first. A request with no spec or plan, such as
 check is a test: run it through Step 3b's test rules.
 
 Branch before the first edit, as the `pr` skill's Worktree section
-describes. Ask when an item's meaning or order is
-unclear; never reconstruct a plan from memory.
+describes, or its Cloud session section in a cloud session. Ask when an
+item's meaning or order is unclear; never reconstruct a plan from memory.
 
 ### Step 2: Serial or parallel
 

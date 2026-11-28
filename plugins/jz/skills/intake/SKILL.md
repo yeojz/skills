@@ -42,6 +42,9 @@ notes="$(pwd)/docs/plans/intake-<slug>"; mkdir -p "$notes"
 } > "$notes/request.md"
 ```
 
+In a cloud session, read the issue with `issue_read` (methods `get` and
+`get_comments`) and write the same header and quoted lines.
+
 Write `$notes/flow.md` with the file-write tool, and again in a session that
 picks the request up: `flow: intake`, `state: running` and `session:
 ${CLAUDE_SESSION_ID}`, one line each, leaving the last out when its value still
@@ -84,7 +87,8 @@ for run in 1 2 3; do
 done
 ```
 
-If the two shas differ, create the Step 4 worktree now and reproduce there.
+If the two shas differ, create the Step 4 worktree now and reproduce there;
+in a cloud session, reproduce on the assigned branch and record both shas.
 Paste the failing lines from the log as they are, never a paraphrase. A
 failure on some runs only is still a reproduction; record how many runs
 failed. If no run fails, the outcome is Questions or Reject, never Accept.
@@ -109,9 +113,12 @@ It is never handed back to the owner as a `grill` interview.
 ### Step 4: Write the spec through handsfree
 
 Be on a task branch in its own worktree first, as the `pr` skill's Worktree
-section describes. Load the `handsfree` skill and have it start `grill` in
-spec mode, and after it `criteria`, each as a subagent whose owner is
-handsfree. Never run either skill in this session, and never answer their
+section describes, or its Cloud session section in a cloud session. In a
+cloud session, before each stop to wait in Steps 3, 5 and 6, commit and push
+the spec and put the question or the whole screen in the reply, as that
+section's Waiting line says. Load the `handsfree` skill and have it start
+`grill` in spec mode, and after it `criteria`, each as a subagent whose
+owner is handsfree. Never run either skill in this session, and never answer their
 questions yourself. The brief for both carries:
 
 - the spec path `docs/specs/<slug>.md` and the path of `request.md`, marked
@@ -174,7 +181,7 @@ screen, never a round of questions.
 | `ok`, or approval in other words | Start `criteria` again with the reply, verbatim, as the sign-off it waits for; it sets `Status: criteria signed off <date>`. Refuse while a decision reads `needs the owner`, and say which |
 | `D3: B` | Pass it to `handsfree` verbatim. It records the owner's answer and starts the asking skill again; `grill` rewrites the requirements and steps that rest on D3, then `criteria` rewrites and checks their rows. Rebuild the screen, mark what changed, show it and wait again |
 | An edit in words | The same path as an overturn, with the owner's words as the answer |
-| `drop` | Leave the spec as `draft`, say it stays uncommitted in the worktree, and stop |
+| `drop` | Leave the spec as `draft`, say it stays uncommitted in the worktree (in a cloud session, that it stays on the pushed branch), and stop |
 | Silence, a question, or a reply about something else | Not approval. Answer it and keep waiting |
 
 Check the status after an approval, and only then hand back:

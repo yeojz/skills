@@ -233,8 +233,8 @@ run $G '"git push --mirror origin"'                  "--mirror deletes remote re
 run $G '"git push origin main # --force in a comment"' "force in a comment still asks: text is text" ask
 run $G '"git commit -F notes.txt && git push"'       "-F on the commit is not -f on the push"     allow
 
-printf '\nprotect-default-branches\n'
-G=protect-default-branches
+printf '\nowner-only: the default branch\n'
+G=owner-only
 PROTREPO="$FIXTURE/protrepo"
 git init -q -b main "$PROTREPO"
 git init -q --bare "$FIXTURE/protremote.git"
@@ -289,7 +289,7 @@ run $G '"gh api graphql -f query=\"query { viewer { login } }\""' "GraphQL query
 run $G '"gh api graphql --input q.graphql"'          "GraphQL from a file is not read, and passes" allow "$P"
 run $G '"echo gh pr merge 5"'                        "the words alone deny: text is text"         deny "$P"
 
-printf '\nred-lines\n'
+printf '\nowner-only: the red lines\n'
 # All guards, from a feature branch, so only the red line can deny.
 run all '"npm publish"'                              "npm publish"                                deny "$P"
 run all '"pnpm publish --access public"'             "pnpm publish"                               deny "$P"
@@ -308,6 +308,12 @@ run all '"git commit -m \"docs: git push --tags is a red line\""' "push --tags i
 run all '"gh pr create --draft --title t --body \"Red lines: git push --tags, npm publish\""' "red-line words in a --body" allow "$P"
 run all '"git commit -m x && git push --tags"'       "a real push --tags after a commit"          deny "$P"
 reason red-lines '"npm publish"' "the reason names the red line and the owner" 'go-ahead' "$P"
+run protect-default-branches '"git push origin main"' "the old name protect-default-branches selects it" deny "$P"
+run red-lines '"npm publish"'                       "the old name red-lines selects it"          deny "$P"
+printf '  %-56s' "JZ_GUARDS_SKIP=red-lines skips owner-only"
+printf '{"tool_name":"Bash","tool_input":{"command":"npm publish"},"cwd":"%s"}' "$P" \
+  | JZ_GUARDS_SKIP=red-lines "$HOOK_DIR/guard-bash.sh" >/dev/null 2>&1
+if [ $? = 0 ]; then echo "PASS"; else echo "FAIL"; fail=1; fi
 
 printf '\nscan-secrets-before-push\n'
 G=scan-secrets-before-push

@@ -4,7 +4,7 @@ Opening a pull request ready for review, marking one ready, and a force push
 that is not pinned to the sha it replaces. A branch push, a draft pull
 request and a `--force-with-lease=<ref>:<sha>` push can be withdrawn or fail
 safe, and pass without a prompt. Merging a pull request and pushing to a
-default branch are denied outright by protect_default_branches. A plugin
+default branch are denied outright by owner_only. A plugin
 cannot add permissions.ask entries to the host's settings, so the ask lives
 here instead. Under a host that answers prompts itself, an ask is advice to
 that host rather than a stop.

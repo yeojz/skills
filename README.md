@@ -367,7 +367,7 @@ The guards, each a module in `hooks/guards/` with a `NAME` and a
 
 | Guard | Effect |
 |---|---|
-| `protect-default-branches` guard | Blocks a `git push` that names `main`, `master`, `develop`, `trunk` or the branch `origin/HEAD` names, pushes every branch (`--all`, `--branches`, `--mirror`), picks its target with `--repo` or a wildcard, or runs with a protected branch checked out; and blocks merging a pull request: `gh pr merge` in any form, and the REST and GraphQL merge calls through `gh api`. The owner merges on GitHub |
+| `owner-only` guard | Denies what is the owner's alone, in every session. Blocks a `git push` that names `main`, `master`, `develop`, `trunk` or the branch `origin/HEAD` names, pushes every branch (`--all`, `--branches`, `--mirror`), picks its target with `--repo` or a wildcard, or runs with a protected branch checked out; and blocks merging a pull request: `gh pr merge` in any form, and the REST and GraphQL merge calls through `gh api`. The owner merges on GitHub. Also blocks the red lines: `npm` or `pnpm publish`, `gh release create`, pushing tags, `terraform apply` and `pulumi up`. Answers to its old names, `protect-default-branches` and `red-lines`, in `JZ_GUARDS` and `JZ_GUARDS_SKIP` |
 | `rebase-not-merge` guard | Blocks any `git merge` other than `--ff-only` or `--abort`, and any `git pull` without `--rebase`; rebase instead |
 | `require-pr-skill` guard | Denies `git commit`, `git push` and `gh pr create` until the session's transcript shows the `pr` skill loaded, by a Skill call whose result reported no error or a typed `/jz:pr`; a payload without a transcript path passes, so the gate holds on Claude Code only |
 | `no-claude-artifacts` guard | Blocks any `git add`, `stage` or `commit` while an unignored, modified or staged path under `.claude/`, `docs/plans/` or `.plans/` is in the repository; the fix is the exclusion the house rule asks for |
@@ -390,7 +390,7 @@ to the guards named, which is how the suite tests one at a time.
 In a Claude Code cloud session, which sets `CLAUDE_CODE_REMOTE=true`, the
 guard skips `require-pr-skill` and `confirm-remote-writes`: a cloud session
 has no `gh` for the `pr` skill's PR steps, and runs with no one watching for
-an ask. `protect-default-branches`, `rebase-not-merge`,
+an ask. `owner-only`, `rebase-not-merge`,
 `no-claude-artifacts` and `scan-secrets-before-push` still run, and the cloud
 rules recover a rejected push by rebasing. `JZ_GUARDS_SKIP=<name>,<name>`
 skips the guards named in any session and, when set, replaces the cloud

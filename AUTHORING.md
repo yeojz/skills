@@ -192,10 +192,10 @@ check that fails, then a test, with prose last.
 |---|---|
 | Never stage `.claude/`, `docs/plans/` or `.plans/` | `no-claude-artifacts` guard, PreToolUse: an add or commit is denied while one is unignored, modified or staged |
 | Ask before a `gh pr create` without `--draft`, `gh pr ready` and any force push not pinned with `--force-with-lease=<branch>:<sha>` | `confirm-remote-writes` guard, PreToolUse |
-| Never push to a default branch and never merge a pull request; the owner merges on GitHub | `protect-default-branches` guard, PreToolUse |
+| Never push to a default branch and never merge a pull request; the owner merges on GitHub | `owner-only` guard, PreToolUse, local and cloud |
 | Commit, push and open PRs through the `pr` skill | `require-pr-skill` guard, PreToolUse, from the transcript the payload names; a host whose payload carries no transcript path is not gated |
 | Rebase, never merge a branch in; a checkout may fast-forward with `--ff-only` | `rebase-not-merge` guard, PreToolUse |
-| Never publish a package with npm or pnpm, create a GitHub release, push tags, run `terraform apply` or `pulumi up` without a go-ahead from the owner that names it | `red-lines` guard, PreToolUse, local and cloud: a whole-word match on the command text, denied |
+| Never publish a package with npm or pnpm, create a GitHub release, push tags, run `terraform apply` or `pulumi up` without a go-ahead from the owner that names it | `owner-only` guard, PreToolUse, local and cloud: a whole-word match on the command text, denied |
 | Delete no data, sessions or bots and spend no money without a go-ahead from the owner that names it | nothing; `decisions.md` states it |
 | No secret, token or credential reaches a remote | `scan-secrets-before-push` guard, PreToolUse, through betterleaks or gitleaks when installed |
 | Rules are read in every session | `load-house-rules.sh`, SessionStart |
@@ -206,7 +206,7 @@ check that fails, then a test, with prose last.
 | Open as draft, mark ready only after the gate is green, and back to draft while it is reworked | `pr` Ready section: ready is flipped only when a go-ahead or brief named it, `verify` passed on the pushed head and no check has failed; `pr` Back to draft and the `review` comments mode flip it back for rework; no hook yet |
 | A factory job moves only on evidence, and never by a session's word | `skills/factory/scripts/job`: the only writer of `job.json`, which refuses a stage move its header lines and head commit do not support |
 | A branch cannot edit the checks, the criteria or the spec it is judged by, or files outside its step's Owns | `skills/factory/scripts/gate`: reads the spec and `factory.json` from the base ref and fails a protected path edit or a file outside Owns |
-| The factory never merges into a default branch | `skills/factory/scripts/job merge` refuses a protected base; the `protect-default-branches` guard denies a merge an agent types |
+| The factory never merges into a default branch | `skills/factory/scripts/job merge` refuses a protected base; the `owner-only` guard denies a merge an agent types |
 | The factory scripts keep doing the above | `skills/factory/scripts/test-factory.sh`, run by `make test` |
 | A coordinated step moves only on evidence, and never by a session's word | `skills/coordinate/scripts/unit`: the only writer of `units.tsv` and `decisions.tsv`, which refuses a move the worker's report, the review file and the pull request do not support |
 | The unit script keeps doing the above | `skills/coordinate/scripts/test-coordinate.sh`, run by `make test` |

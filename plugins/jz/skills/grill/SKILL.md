@@ -157,8 +157,10 @@ above holds, with these differences:
   assumptions, the numbered questions, their lettered options in no order
   of preference, the facts each one rests on with `file:line`, the
   trade-off and the `Tier:` mark. It holds no recommendation and no hint of
-  one. `round-<N>-recommendations.md` holds one line per question: the
-  letter and one sentence.
+  one. `round-<N>-recommendations.md` starts with a `Model family:` line, your
+  model's family without the version, such as Opus, or Codex for an OpenAI
+  model when you are unsure, then holds one line per question: the letter
+  and one sentence.
 - Started again with `round-<N>-answers.md`, apply it and continue from the
   spec written so far; never ask a settled question again. `Q4: B` is the
   answer. `Q4: owner` is still open: go on with what doesn't depend on it.

@@ -16,11 +16,13 @@ Write an ADR only when all three hold:
 Sign-off is always present and never edited later. A person's choice reads
 their `git config user.name`, for example `Sign-off: Jane Doe`, with no
 Opinions line. A decision made without the owner names the model family of
-the coordinator that decided it, one word such as `Opus`, `Sonnet` or `GPT`,
-never the version, and the Opinions line under it lists every pick that was
-asked, in this order: the coordinator's own, the worker's (the asking
-skill's session), then one `reviewer` entry per second opinion, for example
-`Opinions: coordinator B (Opus); worker B (Sonnet); reviewer A (GPT)`.
+the coordinator that decided it, one word such as `Opus`, `Sonnet` or
+`Codex`, never the version. The Opinions line under it lists every pick that
+was asked, in this order: the coordinator's own, the worker's (the asking
+skill's session), then one `reviewer` entry per second opinion. Each family
+is the one that session reported for itself, never assumed; one that did not
+report reads `unreported`. For example
+`Opinions: coordinator B (Opus); worker B (Sonnet); reviewer A (Codex)`.
 Someone who disagrees with a family sign-off writes a new ADR that
 supersedes it.
 

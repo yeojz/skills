@@ -71,5 +71,8 @@ Append to the file, per question:
 - With `Research: yes`, for each option: what it costs, what it buys, and the evidence, each with a `file:line`, a command and its exit code, or a link
 - Not checked, and why
 
-Then reply with one line per question, such as `Q4: B`, and a last line
-`Context: <percent of your context used>`. Nothing else goes in the reply.
+Then reply with one line per question, such as `Q4: B`, a line
+`Model family: <your model's family without the version, such as Opus or
+Sonnet; Codex for an OpenAI model when you are unsure of its family>`, and a
+last line `Context: <percent of your context used>`. Nothing else goes in the
+reply.

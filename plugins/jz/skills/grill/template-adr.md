@@ -1,7 +1,7 @@
 # <Short title of the decision>
 
-Sign-off: <the git user.name of the person who chose, or the coordinator's family with no model or version, such as Claude>
-<A family sign-off only: Opinions: coordinator <pick> (<family>); worker <pick> (<family>); reviewer <pick> (<family>)>
+Sign-off: <the git user.name of the person who chose, or the coordinator's model family with no version, such as Opus>
+<A family sign-off only: Opinions: coordinator <pick> (<model family>); worker <pick> (<model family>); reviewer <pick> (<model family>)>
 
 <One to three sentences: the context, what was decided, and why.>
 
@@ -15,12 +15,12 @@ Write an ADR only when all three hold:
 
 Sign-off is always present and never edited later. A person's choice reads
 their `git config user.name`, for example `Sign-off: Jane Doe`, with no
-Opinions line. A decision made without the owner names the family of the
-coordinator that decided it, one word such as `Claude` or `Codex`, never a
-model or version, and the Opinions line under it lists every pick that was
+Opinions line. A decision made without the owner names the model family of
+the coordinator that decided it, one word such as `Opus`, `Sonnet` or `GPT`,
+never the version, and the Opinions line under it lists every pick that was
 asked, in this order: the coordinator's own, the worker's (the asking
 skill's session), then one `reviewer` entry per second opinion, for example
-`Opinions: coordinator B (Claude); worker B (Claude); reviewer A (Codex)`.
+`Opinions: coordinator B (Opus); worker B (Sonnet); reviewer A (GPT)`.
 Someone who disagrees with a family sign-off writes a new ADR that
 supersedes it.
 

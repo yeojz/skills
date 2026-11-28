@@ -41,6 +41,8 @@ ACTIVE = ("build", "gate", "review", "approve", "merging")
 # Stages a job rests at; the circuit breaker reads the order they were reached in.
 RESTING = ("merged", "merge-ready", "needs-owner", "blocked")
 STOPPED = ("needs-owner", "blocked")
+# The most jobs a run builds at once, whatever factory.json says.
+CONCURRENCY_CAP = 15
 
 
 class Refusal(Exception):
@@ -299,8 +301,20 @@ def plan_lines(run_state, jobs):
     return lines
 
 
+def refuse_over_cap(repo, base_ref):
+    """Refuse a concurrency over the cap before `locked` creates the run folder."""
+    base_sha = lib.git(repo, "rev-parse", "--verify", "--quiet", "%s^{commit}" % base_ref, check=False)
+    if not base_sha:
+        return  # the locked plan refuses the base with its own reason
+    value = lib.load_config(repo, base_sha)["concurrency"]
+    if value > CONCURRENCY_CAP:
+        raise Refusal("concurrency %s in %s is over the cap of %d" % (value, lib.REPO_CONFIG, CONCURRENCY_CAP))
+
+
 def command_plan(args):
     run, spec_path = run_for_spec(args.spec)
+    if not run.exists():
+        refuse_over_cap(run.repo, args.base or lib.git(run.repo, "rev-parse", "--abbrev-ref", "HEAD"))
     with locked(run.directory):
         if run.exists():
             # A second session plans the same spec to pick the run up; it

@@ -12,7 +12,9 @@ branch as --base and the commit the run started from as --spec-ref.
 
 The gate fails a branch that edits a protected path, changes a file outside
 the step's Owns, fails a declared check or fails a criterion of a
-requirement the step serves. Hard escalation conditions are reported on the
+requirement the step serves. A failed check or criterion command is run
+once more on the same head and both runs are logged; one that passes the
+second time passes, marked flaky in checks.md. Hard escalation conditions are reported on the
 ESCALATE line without failing.
 
 With --out it writes checks.md and checks.log there and prints one line;

@@ -364,6 +364,18 @@ branch no-criterion
 echo x > "$G/src/alpha/other.txt"; commit no-criterion
 t "a failing criterion command fails" 1 gate1
 has "the criterion is named" "criterion C1.1 failed (exit 1)"
+t "a criterion that fails twice fails with both runs logged" 1 gate1 --out "$T/out-twice"
+has "the verdict names the criterion" "GATE: FAIL criterion C1.1 failed (exit 1)"
+same "checks.log holds both runs" "$(grep -c '^\$ test -f src/alpha/ok.txt$' "$T/out-twice/checks.log")" 2
+
+git -C "$G" checkout -q ok
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["checks"]=[{"name":"flaky","command":"test -f %s && exit 0; touch %s; exit 1" % (sys.argv[2], sys.argv[2])}]; json.dump(c,open(sys.argv[3],"w"))' \
+  "$SCRIPTS/../config.json" "$T/flaky-ran" "$T/flaky.json"
+t "a check that passes on its rerun passes as flaky" 0 gate1 --config "$T/flaky.json" --out "$T/out-flaky"
+same "the verdict is GATE: PASS" "$(sed -n 1p "$T/out-flaky/checks.md")" "GATE: PASS"
+OUT="$(cat "$T/out-flaky/checks.md")"
+has "the check's row is marked flaky" "| flaky | \`test -f $T/flaky-ran && exit 0; touch $T/flaky-ran; exit 1\` | 0, flaky: exit 1 then 0 |"
+same "checks.log holds both runs" "$(grep -c "^\\$ test -f $T/flaky-ran" "$T/out-flaky/checks.log")" 2
 
 branch lock ok
 echo "requests" > "$G/requirements.txt"; commit lock
@@ -774,6 +786,19 @@ t "a commit pushed straight to the integration branch stops the merge" 1 "$JOB" 
 has "the refusal names both commits" "origin/factory/demo is at $ROGUE, not at $TIP where this run's last merge left it"
 t "and stops the start of the next job" 1 advance 03-gamma build
 has "with the same refusal" "origin/factory/demo is at $ROGUE, not at $TIP"
+
+printf '\nthe worker ceiling\n'
+make_repo c spec_many "criteria signed off 2026-01-01"
+R="$T/c"
+cd "$R" || exit 1
+echo '{"concurrency": 20}' > factory.json
+git add -A && git commit -q -m "chore: concurrency 20" && git push -q origin main
+t "a concurrency over 15 is refused before anything is created" 1 "$JOB" plan "$SPEC"
+same "with one line naming the key, the value and the cap" "$OUT" "refused: concurrency 20 in factory.json is over the cap of 15"
+t "no run folder is created" 1 test -e docs/plans/factory-demo
+t "no worktree is created" 1 test -e .claude/worktrees
+t "no integration branch is created" 1 git rev-parse --verify --quiet refs/heads/factory/demo
+t "and none is pushed" 1 git -C "$R.git" rev-parse --verify --quiet refs/heads/factory/demo
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" = 0 ]

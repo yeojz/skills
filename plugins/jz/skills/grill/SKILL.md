@@ -99,6 +99,9 @@ section's Waiting line says.
 
 The spec comes from `template-spec.md`. Its rules:
 
+- **The Task section restates the task** in at most three lines, in the
+  owner's terms, between the glossary line and `## Problem`, so anyone can
+  check the spec still answers what was asked.
 - **A requirement is an observable outcome**: what someone can see happen,
   not how it's built. "Make it cleaner" is not one; ask what would be
   different, or drop it and say so. Requirements are numbered `R1`, `R2`,

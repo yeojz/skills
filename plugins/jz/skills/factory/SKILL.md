@@ -71,8 +71,8 @@ session that picks the run up. Do exactly what each line says:
 | `resume <job> <stage>` | That stage's step, unless an agent or script for the job is still running in this session: `build` is Step 4, `gate` 5, `review` 6, `approve` 7, `merging` 8 |
 | `hold <job>` | Nothing; a slot or a Blocked by step is not free yet |
 | `wait <job> needs-owner` | Step 9 |
-| `done <job>` | Nothing; the job is merged, merge-ready or blocked |
-| `stop <reason>` | Start no job. Tell the owner which circuit breaker tripped, in the script's words. Jobs past `planned` still finish through their own lines |
+| `done <job>` | Nothing; the job is merged, merge-ready, blocked or set aside. A set-aside job's note says why; the owner's words to `job answer` give it fresh rounds, as in Step 9 |
+| `stop <reason>` | Start no job. Tell the owner, in the script's words, that the gate, git or GitHub failed that many times in a row. Jobs past `planned` still finish through their own lines |
 
 When no line asks for an action and an agent is still running, wait for it.
 When every line reads `done`, `wait` or a `hold` that nothing running can free, go to Step 10. Never choose the next
@@ -117,6 +117,10 @@ is one of these:
 | A fix round that follows a fix round | The same paths, and one sentence per earlier round naming its files | One tier above the last round's, up to top |
 | After the owner's answer | The path of `feedback-<K>.md` | From Step 3 |
 
+The Lessons field is the path after `lessons` on the line that started the
+round, or `none`. Only a fix-round builder writes `lessons.md`, through `job
+lesson`; `improve` offers its lines as house rules after the run.
+
 When the builder replies:
 
 ```bash
@@ -150,11 +154,13 @@ head -3 "$dir/round-<N>/checks.md"
 |---|---|
 | `GATE: PASS` | `"$job" advance "$dir" review`, then Step 6 |
 | `GATE: FAIL` | `"$job" advance "$dir" build`, then Step 4 with the `checks.md` path |
+| No verdict: the gate exited 2 | `"$job" advance "$dir" needs-owner --infra "<the gate's last stderr line>"` |
 
 No reviewer starts on a failed gate. Do not open `checks.log` or the table
-below the header; the next builder reads them. On the last round the script
-refuses `build`: run `"$job" advance "$dir" needs-owner` instead, here and in
-Step 6.
+below the header; the next builder reads them. A failed check that also
+fails on the diff base is not the job's: the script refuses `build` and
+moves the job to `needs-owner` itself. On the last round the script refuses
+`build`: run `"$job" advance "$dir" set-aside` instead, here and in Step 6.
 
 ### Step 6: Review
 
@@ -169,7 +175,7 @@ head -3 "$dir"/round-<N>/review-*.md
 | Headers | Do |
 |---|---|
 | Every one `VERDICT: PASS` | `"$job" advance "$dir" approve`, then Step 7 |
-| Any `VERDICT: CHANGES` | `"$job" advance "$dir" build`, then Step 4 with the review paths |
+| Any `VERDICT: CHANGES` | `"$job" advance "$dir" build`, then Step 4 with the review paths; `set-aside` on the last round |
 
 A verdict whose `COMMIT` is not the head is refused by the script; start
 that reviewer again on the head.
@@ -202,7 +208,8 @@ away, and never ask an approver to decide again.
 
 The script syncs the branch, gates it again, and merges the step's pull
 request into `factory/<slug>` pinned to the head commit. On any failure it
-moves the job to `needs-owner` itself. This is the only merge in a run:
+moves the job to `needs-owner` itself, and a git or GitHub error there
+counts toward the circuit breaker. This is the only merge in a run:
 never type `gh pr merge`, and never push to the integration branch.
 
 ### Step 9: Needs-owner and blocked
@@ -254,21 +261,22 @@ behind an ineligible step stays blocked until that step is done elsewhere.
 
 ### Step 10: End the run
 
-When every job is merged, in integration mode:
+In integration mode with every job merged, `"$job" final "$spec"` gates
+the integration branch and opens the final pull request as a draft against
+the default branch; it refuses while a job is unmerged, set aside included.
+Then, in every case:
 
 ```bash
-"$job" final "$spec"
-"$job" status "$spec"
+"$job" status "$spec"; "$job" brief "$spec"
 ```
 
-`final` gates the integration branch and opens the final pull request as a
-draft against the default branch. With a job still at `needs-owner` or
-`blocked`, or in direct mode, skip `final` and run `status` alone. Report
-the table as printed, then one line:
-
-```text
-Final pull request 57 (draft) for parsers: 3 jobs merged; job 04 waits on you (fork-1.md); steps 5 and 6 are ineligible and stay with coordinate.
-```
+The report is the `status` table as printed, followed by the output of
+`job brief`, and nothing else. The briefing names what merged, what was set
+aside and why, the lessons added, the final pull request, and for each waiting
+job its question, the `RECOMMEND:` and `RISKS:` lines of the file that
+stopped it and the `job answer` or `job accept` command; `unknown` where no
+file says. Over 100 words, `brief` refuses with the count: report the table
+and that line.
 
 The owner merges the final pull request on GitHub. Never mark it ready
 unless the owner said so in this conversation, and never merge it.

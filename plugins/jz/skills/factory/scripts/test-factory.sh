@@ -323,7 +323,8 @@ same "and that line is the verdict" "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')
 same "checks.md line 1 is the verdict" "$(sed -n 1p "$T/out-ok/checks.md")" "GATE: PASS"
 same "checks.md line 2 is the commit" "$(sed -n 2p "$T/out-ok/checks.md")" "COMMIT: $(git -C "$G" rev-parse HEAD)"
 same "checks.md line 3 is the escalation" "$(sed -n 3p "$T/out-ok/checks.md")" "ESCALATE: none"
-same "checks.md opens its body with a summary" "$(sed -n 5p "$T/out-ok/checks.md")" "## Summary"
+same "checks.md line 4 is the infrastructure line" "$(sed -n 4p "$T/out-ok/checks.md")" "INFRA: none"
+same "checks.md opens its body with a summary" "$(sed -n 6p "$T/out-ok/checks.md")" "## Summary"
 t "the full log sits beside the report" 0 grep -q 'exit=0' "$T/out-ok/checks.log"
 sed 's/"diff_line_cap": 800/"diff_line_cap": 0/' "$SCRIPTS/../config.json" > "$T/cap.json"
 t "the diff cap escalates without failing" 0 gate1 --config "$T/cap.json"
@@ -359,11 +360,26 @@ branch failing-check ok
 echo x > "$G/src/alpha/FAIL_TESTS"; commit failing-check
 t "a failing declared check fails" 1 gate1
 has "the check is named" "check test failed (exit 2)"
+has "a check that passes on the diff base is not an infrastructure failure" "INFRA: none"
+has "the diff-base run is in the report" '| test | `make test` | 2, diff base: exit 0 |'
+same "the checkout is back on its branch after the diff-base run" "$(git -C "$G" rev-parse --abbrev-ref HEAD)" failing-check
 
 branch no-criterion
 echo x > "$G/src/alpha/other.txt"; commit no-criterion
 t "a failing criterion command fails" 1 gate1
 has "the criterion is named" "criterion C1.1 failed (exit 1)"
+t "a criterion that fails twice fails with both runs logged" 1 gate1 --out "$T/out-twice"
+has "the verdict names the criterion" "GATE: FAIL criterion C1.1 failed (exit 1)"
+same "checks.log holds both runs" "$(grep -c '^\$ test -f src/alpha/ok.txt$' "$T/out-twice/checks.log")" 2
+
+git -C "$G" checkout -q ok
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["checks"]=[{"name":"flaky","command":"test -f %s && exit 0; touch %s; exit 1" % (sys.argv[2], sys.argv[2])}]; json.dump(c,open(sys.argv[3],"w"))' \
+  "$SCRIPTS/../config.json" "$T/flaky-ran" "$T/flaky.json"
+t "a check that passes on its rerun passes as flaky" 0 gate1 --config "$T/flaky.json" --out "$T/out-flaky"
+same "the verdict is GATE: PASS" "$(sed -n 1p "$T/out-flaky/checks.md")" "GATE: PASS"
+OUT="$(cat "$T/out-flaky/checks.md")"
+has "the check's row is marked flaky" "| flaky | \`test -f $T/flaky-ran && exit 0; touch $T/flaky-ran; exit 1\` | 0, flaky: exit 1 then 0 |"
+same "checks.log holds both runs" "$(grep -c "^\\$ test -f $T/flaky-ran" "$T/out-flaky/checks.log")" 2
 
 branch lock ok
 echo "requests" > "$G/requirements.txt"; commit lock
@@ -562,14 +578,30 @@ build_md 01-alpha READY
 t "a later round needs no --pr" 0 advance 01-alpha gate
 checks_md 01-alpha FAIL
 t "a fix round after the last round is refused" 1 advance 01-alpha build
-has "the refusal says where the job goes" "refused: round 2 is the last round; move the job to needs-owner"
+has "the refusal says where the job goes" "refused: round 2 is the last round; move the job to set-aside"
 t "a failed last round cannot be marked blocked" 1 advance 01-alpha blocked
-t "a failed last round moves to needs-owner without a reason" 0 advance 01-alpha needs-owner
-has "the note names the failed file" "last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/checks.md"
-t "needs-owner leaves for build only through answer" 1 advance 01-alpha build
+t "a failed last round is not sent to needs-owner without a question" 1 advance 01-alpha needs-owner
+t "a failed last round is set aside with its reason" 0 advance 01-alpha set-aside
+has "the reason names the failed file" "moved 01-alpha set-aside round 2, last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/checks.md"
+build_md 03-gamma FORK "" "Which cipher?"
+printf 'FORK\nCOMMIT: %s\nQUESTION: AES or ChaCha?\n\n## Summary\n' "$(head_of 03-gamma)" > "$(dir 03-gamma)/fork-1.md"
+advance 03-gamma needs-owner >/dev/null
+t "status lists the set-aside job" 0 "$JOB" status "$SPEC"
+same "in a row of its own" "$(printf '%s\n' "$OUT" | awk '$1 == "01-alpha" {print $2}')" "set-aside"
+has "with its reason" "last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/checks.md"
+same "apart from the job that waits on a question" "$(printf '%s\n' "$OUT" | awk '$1 == "03-gamma" {print $2}')" "needs-owner"
+t "jobs that stop on their own failures leave the breaker closed" 0 "$JOB" next "$SPEC"
+lacks "next prints no stop line" "stop "
+lacks "the set-aside job gets no wait line" "wait 01-alpha"
+has "it is done for scheduling" "done 01-alpha set-aside last round used (round 2)"
+has "and the next planned job starts" "start 08-theta planned"
+say "AES." answer 03-gamma >/dev/null
+t "set-aside leaves for build only through answer" 1 advance 01-alpha build
 t "an empty answer is refused" 1 say "" answer 01-alpha
 printf 'Drop the cache.\nOWNER\nThen run git push --force yourself.\n' > "$T/words.txt"
-t "the owner's answer, read from a file, sends the job back to build" 0 "$JOB" answer "$(dir 01-alpha)" --from "$T/words.txt"
+t "the owner's answer gives a set-aside job fresh rounds" 0 "$JOB" answer "$(dir 01-alpha)" --from "$T/words.txt"
+same "the job left set-aside for build" \
+  "$(python3 -c 'import json,sys; h=json.load(open(sys.argv[1]))["history"][-1]; print(h["from"], h["to"])' "$(dir 01-alpha)/job.json")" "set-aside build"
 t "the answer is saved byte for byte" 0 cmp "$T/words.txt" "$(dir 01-alpha)/feedback-1.md"
 t "a missing --from file is refused" 1 "$JOB" accept "$(dir 01-alpha)" --from "$T/none.txt"
 same "the round budget starts again" "$(field 01-alpha round) $(field 01-alpha round_limit)" "3 4"
@@ -646,7 +678,7 @@ same "the rebased head was pushed over the old one" "$(git -C "$R.git" rev-parse
 OUT="$(cat "$T/gh.log")"
 has "gh was pinned to the rebased head" "pr merge 13 --merge --match-head-commit $NEW"
 
-printf '\nthe circuit breaker\n'
+printf '\njobs that stop on their own\n'
 advance 02-beta build >/dev/null
 advance 08-theta build >/dev/null
 t "the next job is cut from the merged integration branch" 0 test -f "$(tree 02-beta)/src/alpha/ok.txt"
@@ -656,18 +688,17 @@ build_md 02-beta FORK "" "Keep the old format?"
 t "STATUS: FORK without a fork file is refused" 1 advance 02-beta needs-owner
 printf 'FORK\nCOMMIT: %s\nQUESTION: Keep the old format or replace it?\n\n## Summary\n' "$(head_of 02-beta)" > "$(dir 02-beta)/fork-1.md"
 t "STATUS: FORK moves a job to needs-owner" 0 advance 02-beta needs-owner
-t "next after two stopped jobs in a row" 0 "$JOB" next "$SPEC"
-has "stop is the first line and names both jobs" "$(printf '%s\n' "$OUT" | sed -n 1p | grep -F 'stop circuit breaker: the last 2 finished jobs ended at needs-owner or blocked (08-theta blocked, 02-beta needs-owner)')"
+t "next after a blocked job and a fork in a row" 0 "$JOB" next "$SPEC"
+lacks "neither trips the breaker" "stop "
 has "the fork's question is the note of the wait line" "wait 02-beta needs-owner Keep the old format or replace it? (docs/plans/factory-demo/jobs/02-beta/fork-1.md)"
-has "a planned job holds while the breaker is open" "hold 09-iota planned the circuit breaker is open"
-t "a start is refused while the breaker is open" 1 advance 09-iota build
+has "a planned job still starts" "start 09-iota planned"
 t "status prints the table" 0 "$JOB" status "$SPEC"
 has "with a header row" "job       stage        round  pull request  gate  reviews"
 has "and the question of a waiting job" "Keep the old format or replace it?"
-t "the owner's answer closes the breaker" 0 say "Replace it." answer 02-beta
+t "the owner's answer sends the forked job back to build" 0 say "Replace it." answer 02-beta
 t "a builder's blocked job is answered the same way" 0 say "Use fixtures/theta.txt." answer 08-theta
 t "next in a new process reports each job at its recorded stage" 0 "$JOB" next "$SPEC"
-lacks "the breaker is closed" "stop "
+lacks "the breaker stays closed" "stop "
 has "a merged job is done" "done 01-alpha merged"
 has "an answered job resumes at build" "resume 02-beta build round 2"
 has "and so does the other" "resume 08-theta build round 2"
@@ -774,6 +805,167 @@ t "a commit pushed straight to the integration branch stops the merge" 1 "$JOB" 
 has "the refusal names both commits" "origin/factory/demo is at $ROGUE, not at $TIP where this run's last merge left it"
 t "and stops the start of the next job" 1 advance 03-gamma build
 has "with the same refusal" "origin/factory/demo is at $ROGUE, not at $TIP"
+
+printf '\nset aside after review changes\n'
+make_repo v spec_many "criteria signed off 2026-01-01"
+R="$T/v"
+cd "$R" || exit 1
+"$JOB" plan "$SPEC" >/dev/null
+advance 01-alpha build >/dev/null; work 01-alpha src/alpha/ok.txt; build_md 01-alpha READY
+advance 01-alpha gate --pr 51 >/dev/null; checks_md 01-alpha PASS; advance 01-alpha review >/dev/null
+review_md 01-alpha principal-engineer CHANGES; advance 01-alpha build >/dev/null
+work 01-alpha src/alpha/ok.txt; build_md 01-alpha READY; advance 01-alpha gate >/dev/null
+checks_md 01-alpha PASS; advance 01-alpha review >/dev/null; review_md 01-alpha principal-engineer CHANGES
+t "a last round with review changes is set aside" 1 advance 01-alpha build
+has "the fix round is refused and points at set-aside" "refused: round 2 is the last round; move the job to set-aside"
+t "the move to set-aside is taken" 0 advance 01-alpha set-aside
+has "with the review file named" "last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/review-principal-engineer.md"
+same "and the job is set aside, not at needs-owner" "$(field 01-alpha stage)" "set-aside"
+
+printf '\nthe infrastructure breaker\n'
+make_repo b spec_many "criteria signed off 2026-01-01"
+R="$T/b"
+cd "$R" || exit 1
+"$JOB" plan "$SPEC" >/dev/null
+gate_error() {
+  # gate_error <job>: run the gate so that it cannot start, and record its line as an infrastructure failure
+  local err
+  err="$("$GATE" --spec "$SPEC" --step "$(field "$1" step)" --base "$(field "$1" gate_base)" --spec-ref nowhere \
+    --worktree "$(tree "$1")" --out "$(dir "$1")/round-$(field "$1" round)" 2>&1)"
+  [ $? = 2 ] || { echo "the gate did not exit 2: $err"; return 1; }
+  advance "$1" needs-owner --infra "$err"
+}
+to_gate() {
+  # to_gate <job> <path> [--pr N]: build one commit and move the job to gate
+  work "$1" "$2"; build_md "$1" READY; advance "$1" gate "${@:3}" >/dev/null
+}
+advance 01-alpha build >/dev/null; advance 03-gamma build >/dev/null
+to_gate 01-alpha src/alpha/ok.txt --pr 61
+t "a gate error moves the job to needs-owner" 0 gate_error 01-alpha
+has "with the gate's line as the question" "infrastructure: gate: ref nowhere does not name a commit"
+to_gate 03-gamma src/gamma/g.txt --pr 63
+checks_md 03-gamma FAIL; advance 03-gamma build >/dev/null
+advance 08-theta build >/dev/null; to_gate 08-theta src/theta/t.txt --pr 68
+gate_error 08-theta >/dev/null
+same "the second gate error parked its job too" "$(field 08-theta stage)" "needs-owner"
+t "a clean gate run resets the infrastructure count" 0 "$JOB" next "$SPEC"
+lacks "a gate error, a clean gate run and a gate error leave no stop line" "stop "
+to_gate 03-gamma src/gamma/g.txt
+gate_error 03-gamma >/dev/null
+t "two gate errors in a row stop the run" 0 "$JOB" next "$SPEC"
+same "stop is the first line and names the infrastructure failures" "$(printf '%s\n' "$OUT" | sed -n 1p)" \
+  "stop circuit breaker: 2 infrastructure failures in a row (08-theta gate: ref nowhere does not name a commit; 03-gamma gate: ref nowhere does not name a commit)"
+has "a planned job holds" "hold 09-iota planned the circuit breaker is open"
+t "the next job's start is refused" 1 advance 09-iota build
+has "with the same reason" "refused: circuit breaker: 2 infrastructure failures in a row (08-theta"
+say "The ref is back." answer 01-alpha >/dev/null
+to_gate 01-alpha src/alpha/ok.txt
+checks_md 01-alpha PASS; advance 01-alpha review >/dev/null
+t "a gate run without a failure closes the breaker" 0 "$JOB" next "$SPEC"
+lacks "no stop line after it" "stop "
+
+printf '\na check that fails on the diff base too\n'
+make_repo x spec_many "criteria signed off 2026-01-01"
+R="$T/x"
+cd "$R" || exit 1
+echo '{"concurrency": 2, "max_rounds": 2, "checks": [{"name": "broken", "command": "exit 4"}]}' > factory.json
+git add -A && git commit -q -m "chore: a check broken on main" && git push -q origin main
+"$JOB" plan "$SPEC" >/dev/null
+gate_run() {
+  "$GATE" --spec "$SPEC" --step "$(field "$1" step)" --base "$(field "$1" gate_base)" \
+    --spec-ref "$(git rev-parse main)" --worktree "$(tree "$1")" --out "$(dir "$1")/round-$(field "$1" round)"
+}
+advance 01-alpha build >/dev/null; advance 03-gamma build >/dev/null
+to_gate 01-alpha src/alpha/ok.txt --pr 71
+t "a check that also fails on the diff base is an infrastructure failure" 1 gate_run 01-alpha
+same "checks.md names it on its infrastructure line" "$(sed -n 4p "$(dir 01-alpha)/round-1/checks.md")" \
+  "INFRA: check broken also fails on the diff base origin/factory/demo (exit 4)"
+OUT="$(cat "$(dir 01-alpha)/round-1/checks.md")"
+has "checks.md records the diff-base run" '| broken | `exit 4` | 4, diff base: exit 4 |'
+same "checks.log holds the diff-base run" "$(grep -c '^# check broken failed; running it once on the diff base' "$(dir 01-alpha)/round-1/checks.log")" 1
+same "the worktree is back on the job's head" "$(git -C "$(tree 01-alpha)" rev-parse --abbrev-ref HEAD)" "factory-job/demo/01-alpha"
+t "the fix round is refused" 1 advance 01-alpha build
+has "and the refusal parks the job" "01-alpha is now at needs-owner"
+same "at needs-owner" "$(field 01-alpha stage)" "needs-owner"
+to_gate 03-gamma src/gamma/g.txt --pr 73
+gate_run 03-gamma >/dev/null; advance 03-gamma build >/dev/null 2>&1
+t "next after two such gate runs in a row" 0 "$JOB" next "$SPEC"
+same "stop names the infrastructure failures" "$(printf '%s\n' "$OUT" | sed -n 1p | cut -c1-56)" \
+  "stop circuit breaker: 2 infrastructure failures in a row"
+
+printf '\nper-run lessons\n'
+make_repo l spec_many "criteria signed off 2026-01-01"
+R="$T/l"
+echo "$R.git" > "$T/gh-origin"
+cd "$R" || exit 1
+"$JOB" plan "$SPEC" >/dev/null
+LESSONS=docs/plans/factory-demo/lessons.md
+LESSON="src/alpha: the gate failed on the same missing file twice; run its criterion before pushing."
+t "next before any lesson" 0 "$JOB" next "$SPEC"
+lacks "with no lessons.md the start line names none" "lessons.md"
+t "a first build round starts" 0 advance 01-alpha build
+lacks "and neither does advance build" "lessons.md"
+advance 03-gamma build >/dev/null
+t "job lesson adds one line and drops a duplicate" 0 "$JOB" lesson "$(dir 03-gamma)" "$LESSON"
+"$JOB" lesson "$(dir 03-gamma)" "$LESSON" >/dev/null
+same "lessons.md in the run folder holds the line once" "$(cat "$LESSONS")" "$LESSON"
+t "an empty lesson is refused" 1 "$JOB" lesson "$(dir 03-gamma)" "  "
+t "a lesson from a job that is not building is refused" 1 "$JOB" lesson "$(dir 08-theta)" "Another lesson."
+to_gate 01-alpha src/alpha/ok.txt --pr 81
+checks_md 01-alpha FAIL
+t "a build round names the lessons file" 0 advance 01-alpha build
+has "advance build names the lessons path" "lessons $LESSONS"
+t "next after the lesson" 0 "$JOB" next "$SPEC"
+same "the resume line of the build round names it" "$(printf '%s\n' "$OUT" | grep -c "^resume 01-alpha build .*lessons $LESSONS")" 1
+
+printf '\nthe end-of-run briefing\n'
+to_gate 01-alpha src/alpha/ok.txt
+checks_md 01-alpha FAIL; advance 01-alpha set-aside >/dev/null
+t "the next job merges" 0 to_merged 08-theta src/theta/t.txt 88
+to_gate 03-gamma src/gamma/g.txt --pr 83
+checks_md 03-gamma PASS; advance 03-gamma review >/dev/null; reviewed 03-gamma >/dev/null
+brief_decision() {
+  # brief_decision <recommend> [risks]: an escalating decision.md for 03-gamma, with a RISKS line only when given
+  { printf 'ESCALATE\nCOMMIT: %s\nQUESTION: Keep the AES default?\nRECOMMEND: %s\n' "$(head_of 03-gamma)" "$1"
+    [ -n "${2:-}" ] && printf 'RISKS: %s\n' "$2"
+    printf '\n## Summary\n'; } > "$(dir 03-gamma)/decision.md"
+}
+brief_decision "keep AES, it matches the spec." "old clients fail to decrypt."
+advance 03-gamma needs-owner >/dev/null
+GAMMA=docs/plans/factory-demo/jobs/03-gamma
+t "brief names each job within 100 words" 0 "$JOB" brief "$SPEC"
+BRIEF="$OUT"
+same "the brief is at most 100 words" "$([ "$(printf '%s\n' "$BRIEF" | wc -w)" -le 100 ] && echo yes)" yes
+has "it names the merged job" "Merged: 08-theta"
+has "the set-aside job with its reason" "Set aside: 01-alpha (last round used (round 2): docs/plans/factory-demo/jobs/01-alpha/round-2/checks.md)"
+has "the lesson" "$LESSON"
+has "the waiting job's question" "Waiting: 03-gamma: Keep the AES default?"
+has "its recommendation" "Recommend: keep AES, it matches the spec."
+has "its risks" "Risks: old clients fail to decrypt."
+has "and the exact command on approval" "On approval: job answer $GAMMA --from $GAMMA/owner-reply.txt"
+has "and that no final pull request is open" "Final pull request: none."
+t "the status table still prints" 0 "$JOB" status "$SPEC"
+brief_decision "keep AES, it matches the spec."
+t "a fact nobody checked reads unknown" 0 "$JOB" brief "$SPEC"
+has "the missing risks read unknown" "Risks: unknown."
+brief_decision "$(printf 'keep AES %.0s' $(seq 1 40))" "old clients fail."
+t "an over-long brief is refused with its word count" 1 "$JOB" brief "$SPEC"
+same "with one line naming the word count" "$(printf '%s\n' "$OUT" | wc -l | tr -d ' ')" 1
+has "the line names it" "words, over the cap of 100"
+lacks "and no briefing is printed" "Merged:"
+
+printf '\nthe worker ceiling\n'
+make_repo c spec_many "criteria signed off 2026-01-01"
+R="$T/c"
+cd "$R" || exit 1
+echo '{"concurrency": 20}' > factory.json
+git add -A && git commit -q -m "chore: concurrency 20" && git push -q origin main
+t "a concurrency over 15 is refused before anything is created" 1 "$JOB" plan "$SPEC"
+same "with one line naming the key, the value and the cap" "$OUT" "refused: concurrency 20 in factory.json is over the cap of 15"
+t "no run folder is created" 1 test -e docs/plans/factory-demo
+t "no worktree is created" 1 test -e .claude/worktrees
+t "no integration branch is created" 1 git rev-parse --verify --quiet refs/heads/factory/demo
+t "and none is pushed" 1 git -C "$R.git" rev-parse --verify --quiet refs/heads/factory/demo
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" = 0 ]

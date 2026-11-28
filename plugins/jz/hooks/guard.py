@@ -8,7 +8,8 @@ rule never blocks an ordinary Bash call; the exit code stays 0 in that case
 because a non-zero code other than 2 is shown to the user as a hook error and
 allows the call anyway.
 
-The guards read the command as text (see guards/__init__.py). Denying guards
+The guards read the command as text (see guards/__init__.py), and each one
+returns early on a line that does not name what it judges. Denying guards
 run first, so a line that both denies and asks is denied.
 
 JZ_GUARDS, a comma-separated list of guard names, restricts the run to those
@@ -17,7 +18,7 @@ guards; the test suite uses it to exercise one guard at a time.
 In a Claude Code cloud session (CLAUDE_CODE_REMOTE=true) the guards whose
 workflow the cloud session cannot follow are skipped: it has no gh to open a
 PR with the pr skill, and runs with no one watching for an ask. The
-default-branch, rebase, artifact and secret guards still run; the cloud
+red-line, default-branch, rebase, artifact and secret guards still run; the cloud
 rules recover a rejected push by rebasing. JZ_GUARDS_SKIP, a comma-separated list of guard
 names, skips those guards anywhere and, when set, replaces the cloud list, so
 JZ_GUARDS_SKIP=none runs every guard in the cloud.
@@ -33,11 +34,13 @@ from guards import (  # noqa: E402
     no_claude_artifacts,
     protect_default_branches,
     rebase_not_merge,
+    red_lines,
     require_pr_skill,
     scan_secrets_before_push,
 )
 
 GUARDS = [
+    red_lines,
     protect_default_branches,
     rebase_not_merge,
     require_pr_skill,
@@ -81,7 +84,7 @@ def main():
     except ValueError:
         return 0
     context = Context(event)
-    if not context.text or not context.runs():
+    if not context.text:
         return 0
     asks = []
     for guard in selected_guards():

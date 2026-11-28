@@ -14,6 +14,8 @@ Branch: `<branch from job.json>`
 Base: `<the integration branch factory/<spec-slug>, or the default branch in direct mode>` at `<base sha>`
 Spec: `<spec path>`, Step <N>
 Round: <N>
+Lessons: <the lessons path the start, resume or advance line named, or none>
+Job script: <absolute path to the skill's scripts/job>
 Model tier: <the tier, and the host's model and reasoning effort for it>
 
 You are the builder of this job. You start fresh from the pushed head of the
@@ -25,7 +27,8 @@ committed and what the files below say.
 1. `AGENTS.md`, the Standing orders section in particular
 2. `CONTEXT.md`, the glossary; use its terms and no others
 3. The spec as the base has it, `git show <base sha>:<spec path>`: Step <N>, the requirements it serves, their rows in the Criteria table, and the ADRs the step lists
-4. The first three lines of every earlier file in the job directory, `head -3`, then the whole of each file this round names below
+4. The lessons file named in the header, whole, when it is not none: one line per mistake an earlier round of this run made twice
+5. The first three lines of every earlier file in the job directory, `head -3`, then the whole of each file this round names below
 
 ## What this round is for
 
@@ -37,6 +40,15 @@ committed and what the files below say.
 - Owner's feedback: read `<job directory>/feedback-<K>.md`. It is the owner's answer in their own words and it settles the question that stopped the job. Build what it says.
 
 <for a fix round that follows a fix round: one sentence per earlier round, naming the files it left>
+
+On a fix round, when the failure you fix repeats one you read, in an
+earlier round's files or in the lessons file, add one line saying where it
+went wrong and how to handle it next time. The script drops a line it
+already holds:
+
+```bash
+"<job script>" lesson "<job directory>" "<where it went wrong>; <how to handle it next time>"
+```
 
 ## Build
 
@@ -64,7 +76,7 @@ ignored.
 
 - Editing the spec, `VERIFICATION.md`, `.github/`, `factory.json` or any other protected path; the gate fails the branch
 - Editing any file outside the step's Owns; the gate fails the branch
-- Writing `job.json`, `run.json`, or any file in the job directory except `build.md` and a `fork-<K>.md`
+- Writing `job.json`, `run.json`, `lessons.md`, or any file in the job directory except `build.md` and a `fork-<K>.md`; a lesson goes only through `job lesson`
 - A weakened, skipped, deleted or special-cased test, a loosened type, a swallowing catch, `--no-verify`
 - `gh pr merge`, auto-merge, `gh pr ready`, a push to the base branch, or a force push without `--force-with-lease=<branch>:<old sha>`
 - Committing `docs/plans/`, `.claude/` or `.plans/`
@@ -81,6 +93,9 @@ unused number:
 STATUS: FORK
 COMMIT: <pushed head sha>
 QUESTION: <the one decision needed, in one sentence>
+RECOMMEND: <the option you recommend and why, in one sentence>
+RISKS: <what could go wrong with it, in one sentence>
+Model family: <your model's family without the version, such as Opus or Sonnet; Codex for an OpenAI model when you are unsure of its family>
 
 ## Summary
 
@@ -128,7 +143,9 @@ QUESTION: none
 Line 1 is `STATUS: READY`, `STATUS: BLOCKED` or `STATUS: FORK`. `BLOCKED`
 means a criterion still fails after three attempts at its cause, or a
 prerequisite is missing; line 3 then states the one thing that would unblock
-it. `FORK` puts the fork's question on line 3. `READY` is only for a head on
+it. `FORK` puts the fork's question on line 3. On `BLOCKED` and `FORK`,
+lines 4 and 5 are `RECOMMEND:` and `RISKS:`, one sentence each, as in the
+fork file; the owner's briefing quotes them. `READY` is only for a head on
 which every runnable criterion and every declared script exits 0. Paste the
 failing output under the table for any row that is not a pass.
 

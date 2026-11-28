@@ -509,6 +509,55 @@ def run_command(command, worktree, timeout, log):
     return code, seconds
 
 
+def run_with_rerun(command, worktree, timeout, log):
+    """Run a command, and once more on the same head if it fails; both runs are logged.
+
+    Returns (last exit code, seconds of every run, the first run's exit code
+    when it failed and the command was run again, else None).
+    """
+    code, seconds = run_command(command, worktree, timeout, log)
+    if code == 0:
+        return code, seconds, None
+    log.append("# failed with exit %d, running it once more on the same head" % code)
+    again, more = run_command(command, worktree, timeout, log)
+    return again, seconds + more, code
+
+
+def run_on_diff_base(failed, worktree, diff_base, head, timeout, log):
+    """Run each failed check once with the diff base checked out; returns the infrastructure reasons.
+
+    A check that fails without the job's change too is not the job's to fix.
+    The run uses the job's own checkout, so installed dependencies and other
+    ignored files are there, and HEAD goes back to where it was whatever
+    happens. A tree with uncommitted changes to tracked files is not
+    switched, and its failed checks count as the job's.
+    """
+    if git(worktree, "status", "--porcelain", "--untracked-files=no"):
+        log.extend(["# the diff-base run was skipped: the checkout has uncommitted changes", ""])
+        return []
+    branch = git(worktree, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
+    base_sha = git(worktree, "rev-parse", "%s^{commit}" % diff_base)
+    if git(worktree, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", base_sha,
+           check=False) is None:
+        log.extend(["# the diff-base run was skipped: %s could not be checked out" % diff_base, ""])
+        return []
+    reasons = []
+    try:
+        for check in failed:
+            log.append("# check %s failed; running it once on the diff base %s at %s" % (
+                check["name"], diff_base, base_sha))
+            check["base_exit"], _ = run_command(check["command"], worktree, timeout, log)
+            if check["base_exit"] != 0:
+                reasons.append("check %s also fails on the diff base %s (exit %d)" % (
+                    check["name"], diff_base, check["base_exit"]))
+    finally:
+        # --force drops what a check changed in tracked files on the diff base.
+        git(worktree, "checkout", "--quiet", "--force", branch or head, "--", check=False)
+    if git(worktree, "rev-parse", "HEAD") != head:
+        raise FactoryError("the checkout did not return to %s after the diff-base run" % head)
+    return reasons
+
+
 def escalations(worktree, diff_base, changes, config, step):
     """Hard escalation conditions, worded so the same condition reads the same every round.
 
@@ -609,21 +658,25 @@ def run_gate(worktree, spec_path, step_number, base, diff_base, defaults_path=No
         if command is None:
             checks.append({"name": name, "command": why, "exit": None, "seconds": None})
             continue
-        code, seconds = run_command(command, worktree, timeout, log)
-        checks.append({"name": name, "command": command, "exit": code, "seconds": seconds})
+        code, seconds, first = run_with_rerun(command, worktree, timeout, log)
+        checks.append({"name": name, "command": command, "exit": code, "seconds": seconds, "first": first,
+                       "base_exit": None})
         if code != 0:
             reasons.append("check %s failed (exit %d)" % (name, code))
+    failed = [check for check in checks if check["exit"] not in (None, 0)]
+    infra = run_on_diff_base(failed, worktree, diff_base, head, timeout, log) if failed else []
 
     criteria = []
     for row in criteria_for(spec, step["serves"] if step else None):
         entry = {"id": row["id"], "reqs": row["reqs"], "kind": row["kind"], "command": row["command"],
-                 "exit": None, "seconds": None}
+                 "exit": None, "seconds": None, "first": None}
         unfinished = step is None and finished_reqs is not None and not set(row["reqs"]) <= set(finished_reqs)
         if row["kind"] in ("test", "command") and not unfinished:
             if not row["command"]:
                 reasons.append("criterion %s has no command in backticks" % row["id"])
             else:
-                entry["exit"], entry["seconds"] = run_command(row["command"], worktree, timeout, log)
+                entry["exit"], entry["seconds"], entry["first"] = run_with_rerun(
+                    row["command"], worktree, timeout, log)
                 if entry["exit"] != 0:
                     reasons.append("criterion %s failed (exit %d)" % (row["id"], entry["exit"]))
         criteria.append(entry)
@@ -634,6 +687,7 @@ def run_gate(worktree, spec_path, step_number, base, diff_base, defaults_path=No
         "commit": head,
         "reasons": reasons,
         "escalate": escalate,
+        "infra": infra,
         "notes": notes,
         "checks": checks,
         "criteria": criteria,
@@ -651,11 +705,21 @@ def cell(text):
     return str(text).replace("|", "\\|")
 
 
+def exit_cell(entry):
+    """A run's exit code, marked flaky when it passed only on its rerun, with any diff-base run."""
+    if entry["exit"] == 0 and entry.get("first") is not None:
+        return "0, flaky: exit %d then 0" % entry["first"]
+    if entry.get("base_exit") is not None:
+        return "%d, diff base: exit %d" % (entry["exit"], entry["base_exit"])
+    return "%d" % entry["exit"]
+
+
 def render_report(result):
-    """The text of `checks.md`: three header lines, a summary, then the detail."""
+    """The text of `checks.md`: four header lines, a summary, then the detail."""
     escalate = "; ".join(result["escalate"]) or "none"
     ran = [check for check in result["checks"] if check["exit"] is not None]
     criteria_run = [row for row in result["criteria"] if row["exit"] is not None]
+    flaky = len([entry for entry in ran + criteria_run if entry["exit"] == 0 and entry.get("first") is not None])
     target = "Step %d of %s" % (result["step"], result["spec"]) if result["step"] else "Every criterion of %s" % result["spec"]
     path_failures = [reason for reason in result["reasons"]
                      if reason.startswith(("protected path", "file added under", "outside Owns"))]
@@ -663,6 +727,7 @@ def render_report(result):
         "GATE: %s" % result["verdict"],
         "COMMIT: %s" % result["commit"],
         "ESCALATE: %s" % escalate,
+        "INFRA: %s" % ("; ".join(result["infra"]) or "none"),
         "",
         "## Summary",
         "",
@@ -675,6 +740,7 @@ def render_report(result):
         "- Criteria: %d run, %d failed, %d not run." % (
             len(criteria_run), len([row for row in criteria_run if row["exit"] != 0]),
             len(result["criteria"]) - len(criteria_run)),
+        "- Flaky: %d passed only when run a second time." % flaky,
         "- Escalation: %s." % escalate,
         "",
         "## Failures",
@@ -688,16 +754,16 @@ def render_report(result):
         if check["exit"] is None:
             lines.append("| %s | %s | not run | |" % (cell(check["name"]), cell(check["command"])))
         else:
-            lines.append("| %s | `%s` | %d | %.1f |" % (
-                cell(check["name"]), cell(check["command"]), check["exit"], check["seconds"]))
+            lines.append("| %s | `%s` | %s | %.1f |" % (
+                cell(check["name"]), cell(check["command"]), exit_cell(check), check["seconds"]))
     lines.extend(["", "## Criteria", "", "| ID | Req | Check | Command | Exit | Seconds |", "|---|---|---|---|---|---|"])
     for row in result["criteria"]:
         command = "`%s`" % cell(row["command"]) if row["command"] else ""
         if row["exit"] is None:
             lines.append("| %s | %s | %s | %s | not run | |" % (row["id"], ", ".join(row["reqs"]), row["kind"], command))
         else:
-            lines.append("| %s | %s | %s | %s | %d | %.1f |" % (
-                row["id"], ", ".join(row["reqs"]), row["kind"], command, row["exit"], row["seconds"]))
+            lines.append("| %s | %s | %s | %s | %s | %.1f |" % (
+                row["id"], ", ".join(row["reqs"]), row["kind"], command, exit_cell(row), row["seconds"]))
     lines.extend(["", "## Changed files", ""])
     lines.extend(["- %s `%s`" % (status, new) for status, _, new in result["changes"]] or ["None."])
     tail = result["log"][-LOG_TAIL_LINES:]

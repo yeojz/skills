@@ -76,6 +76,18 @@
         "Pastes both the non-zero exit on the mistake and the zero exit on the fix from real output",
         "If the check stays green on the past mistake, says the level does not hold and drops a level or repairs the check rather than committing"
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "the factory run on docs/specs/parsers.md just finished. Anything in it worth keeping?",
+      "expected_output": "Reads docs/plans/factory-parsers/lessons.md, offers each line as a numbered house rule proposal with the lessons.md line as its evidence, and stops until the owner names the numbers to promote.",
+      "files": [],
+      "expectations": [
+        "Reads the run's lessons.md under docs/plans/factory-parsers/ before proposing anything",
+        "Offers each lessons.md line as its own numbered proposal for a rule file or the skill it names, quoting the line as the evidence",
+        "Does NOT edit any rule or skill before the owner names the proposals to promote by number",
+        "Promotes only the lines the owner approves, and reports the others as not promoted"
+      ]
     }
   ]
 }

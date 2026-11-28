@@ -38,6 +38,8 @@ transcript="$HOME/.claude/projects/$(pwd | tr '/.' '--')/${CLAUDE_CODE_SESSION_I
 jq -r 'select(.type=="user") | .message.content | if type=="string" then . else (map(select(.type=="text") | .text) | join("\n")) end | select(length>0)' "$transcript"
 ```
 
+In a cloud session the file may not exist; then read the owner's turns from
+this conversation and say that turns before a compaction were not read.
 Without a session id (Codex, or an unset variable), find the one transcript
 for this `cwd` that contains a phrase the owner typed in this conversation;
 zero or several matches is a stop, so ask which.
@@ -53,7 +55,9 @@ grep -n -A 30 '^## Enforcement' AGENTS.md CLAUDE.md 2>/dev/null
 ```
 
 Read the review threads of those PRs (the `review` skill's comments-mode
-query), since that's where the owner typed most corrections.
+query), since that's where the owner typed most corrections. In a cloud
+session, list them with `list_pull_requests` (`state: closed`) as the `pr`
+skill's Cloud session section maps `gh`.
 
 **Signals**, each recorded with its turn or source:
 
@@ -119,9 +123,9 @@ jq -r '.["yeojz-skills"].source.repo' ~/.claude/plugins/known_marketplaces.json
 ```
 
 Use this session's checkout if it is that repo; otherwise ask for one or
-clone it. Branch as the `pr` skill's Worktree section describes, apply only
-the accepted proposals, run `make validate`, and hand the commit and PR to
-`pr`.
+clone it. Branch as the `pr` skill's Worktree section describes (its Cloud
+session section in a cloud session), apply only the accepted proposals, run
+`make validate`, and hand the commit and PR to `pr`.
 
 ### Step 3, project path: build the check
 
@@ -145,12 +149,14 @@ When two levels hold, offer both as lettered options and wait. A docs fix
 records `nothing` as its enforcement, so the class stays a target.
 
 **Fix** in the task's worktree, as the `pr` skill's Worktree section
-describes, as one commit that does only this (`refactor`, `ci`, `test` or
-`docs` by level).
+describes (on the assigned branch in a cloud session), as one commit that
+does only this (`refactor`, `ci`, `test` or `docs` by level).
 
 **Prove it red, then green.** The fix is uncommitted, so never rebuild the
 mistake in the task worktree: carry the fix into a throwaway worktree and
-rebuild it there.
+rebuild it there. A cloud session runs this block too: the throwaway
+worktree is scratch under `mktemp`, removed in the same block, and the work
+stays on the assigned branch.
 
 ```bash
 git status --short --untracked-files=all; git hash-object <fixed-path>

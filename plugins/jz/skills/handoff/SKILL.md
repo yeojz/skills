@@ -40,8 +40,11 @@ git rev-list --left-right --count @{upstream}...HEAD 2>/dev/null
 gh pr view --json number,url,state,isDraft 2>/dev/null
 ```
 
-Record the answers verbatim. No upstream means not pushed. On the default
-branch, say so plainly: the next session must branch first.
+Record the answers verbatim. No upstream means not pushed. When `gh` prints
+nothing because it is missing or fails, look the PR up with the GitHub MCP
+tool the `pr` skill's Cloud session section names; if that fails too, record
+`PR: not checked`, never "no PR". On the default branch, say so plainly:
+the next session must branch first.
 
 ### Step 2: Fill the template
 
@@ -118,6 +121,9 @@ without asking if the request said so. Elsewhere, say `pbcopy` isn't there.
 
 Clearing context is the owner's action. Never commit the handoff; if a
 commit happens in the same turn, `git reset -- docs/plans .plans .claude`.
+In a cloud session the file is gone with the session, so put the whole
+document in the prompt instead of its path, and say plainly when commits
+are not pushed: they are lost with it.
 Report the file path, the branch and whether it's pushed, how many
 completed items have evidence and how many are `unverified`, how many
 remain and which are parallel, and whether the prompt was copied.

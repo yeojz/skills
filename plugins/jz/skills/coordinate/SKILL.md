@@ -18,7 +18,10 @@ never reviews, never merges, and reads no report or review body.
 
 ## Workflow
 
-Run every command from the main checkout. The script sits beside this file:
+Local only: in a cloud session (`CLAUDE_CODE_REMOTE=true`) start nothing,
+since the run needs `start_session`, worktrees and `gh`; say so and offer
+`implement` on the assigned branch. Otherwise run every command from the
+main checkout. The script sits beside this file:
 
 ```bash
 unit="<skill dir>/scripts/unit"; notes="<notes folder>"
@@ -36,9 +39,8 @@ section, which is pasted verbatim into every brief and relay. With none, the
 default block in `template-phase.md` stands in, and adding the section to
 `AGENTS.md` goes into the first step's scope.
 
-The spec's status line must read `criteria signed off`; if it doesn't, stop
-and offer the `criteria` skill. With no spec, offer `grill` in spec mode,
-then `criteria`.
+The spec's status line must read `criteria signed off`; otherwise stop and
+offer `criteria`, or with no spec `grill` in spec mode, then `criteria`.
 
 ### Step 2: Open the ledgers
 
@@ -129,8 +131,7 @@ Fill every field of `template-phase.md`; a blank field is where the worker
 stalls. Copy the step's criteria as written, and list in Owns the step's
 status line and the Status cells of its Criteria rows, where `implement`
 records progress. The tier is the coordinating tier from `rules/models.md`,
-one up for a subtle or security-sensitive step, never the model this
-session runs on.
+one up for a subtle or security-sensitive step, never this session's model.
 
 Save it as `phase-<id>.md` in the notes folder. Start a fresh session in its
 own worktree with the brief: in the desktop app, `start_session` with fresh

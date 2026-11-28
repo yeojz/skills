@@ -83,8 +83,10 @@ Then stop and wait. Accept short answers such as `4A 5B`.
 ### Step 4: Spec mode, write as decisions land
 
 Be on a task branch in its own worktree first, as the `pr` skill's Worktree
-section describes. Write each file the turn its content is settled, never in
-a batch at the end.
+section describes, or its Cloud session section in a cloud session. Write
+each file the turn its content is settled, never in a batch at the end. In a
+cloud session, commit and push the spec before each stop to wait, as that
+section's Waiting line says.
 
 | Lands | Write |
 |---|---|

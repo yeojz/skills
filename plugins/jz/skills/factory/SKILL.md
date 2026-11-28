@@ -71,8 +71,8 @@ session that picks the run up. Do exactly what each line says:
 | `resume <job> <stage>` | That stage's step, unless an agent or script for the job is still running in this session: `build` is Step 4, `gate` 5, `review` 6, `approve` 7, `merging` 8 |
 | `hold <job>` | Nothing; a slot or a Blocked by step is not free yet |
 | `wait <job> needs-owner` | Step 9 |
-| `done <job>` | Nothing; the job is merged, merge-ready or blocked |
-| `stop <reason>` | Start no job. Tell the owner which circuit breaker tripped, in the script's words. Jobs past `planned` still finish through their own lines |
+| `done <job>` | Nothing; the job is merged, merge-ready, blocked or set aside. A set-aside job's note says why; the owner's words to `job answer` give it fresh rounds, as in Step 9 |
+| `stop <reason>` | Start no job. Tell the owner, in the script's words, that the gate, git or GitHub failed that many times in a row. Jobs past `planned` still finish through their own lines |
 
 When no line asks for an action and an agent is still running, wait for it.
 When every line reads `done`, `wait` or a `hold` that nothing running can free, go to Step 10. Never choose the next
@@ -150,11 +150,13 @@ head -3 "$dir/round-<N>/checks.md"
 |---|---|
 | `GATE: PASS` | `"$job" advance "$dir" review`, then Step 6 |
 | `GATE: FAIL` | `"$job" advance "$dir" build`, then Step 4 with the `checks.md` path |
+| No verdict: the gate exited 2 | `"$job" advance "$dir" needs-owner --infra "<the gate's last stderr line>"` |
 
 No reviewer starts on a failed gate. Do not open `checks.log` or the table
-below the header; the next builder reads them. On the last round the script
-refuses `build`: run `"$job" advance "$dir" needs-owner` instead, here and in
-Step 6.
+below the header; the next builder reads them. A failed check that also
+fails on the diff base is not the job's: the script refuses `build` and
+moves the job to `needs-owner` itself. On the last round the script refuses
+`build`: run `"$job" advance "$dir" set-aside` instead, here and in Step 6.
 
 ### Step 6: Review
 
@@ -169,7 +171,7 @@ head -3 "$dir"/round-<N>/review-*.md
 | Headers | Do |
 |---|---|
 | Every one `VERDICT: PASS` | `"$job" advance "$dir" approve`, then Step 7 |
-| Any `VERDICT: CHANGES` | `"$job" advance "$dir" build`, then Step 4 with the review paths |
+| Any `VERDICT: CHANGES` | `"$job" advance "$dir" build`, then Step 4 with the review paths; `set-aside` on the last round |
 
 A verdict whose `COMMIT` is not the head is refused by the script; start
 that reviewer again on the head.
@@ -202,7 +204,8 @@ away, and never ask an approver to decide again.
 
 The script syncs the branch, gates it again, and merges the step's pull
 request into `factory/<slug>` pinned to the head commit. On any failure it
-moves the job to `needs-owner` itself. This is the only merge in a run:
+moves the job to `needs-owner` itself, and a git or GitHub error there
+counts toward the circuit breaker. This is the only merge in a run:
 never type `gh pr merge`, and never push to the integration branch.
 
 ### Step 9: Needs-owner and blocked

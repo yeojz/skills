@@ -313,14 +313,14 @@ D27).
 
 | ID | Req | Scenario | Passes when | Check | Status |
 |---|---|---|---|---|---|
-| C6.1 | R6 | A job's last round ends with a `VERDICT: CHANGES` review | `advance build` is refused and points at `set-aside`; `advance set-aside` moves it there with the review file named, and it is not at needs-owner | test: `F`, case "a last round with review changes is set aside" | not written |
-| C7.1 | R7 | Two jobs in a row stop on their own: one set aside after a failed last round, one at needs-owner on a fork (replaces the case "stop is the first line and names both jobs") | `next` prints no `stop` line and the next planned job starts | test: `F`, case "jobs that stop on their own failures leave the breaker closed" | not written |
-| C7.2 | R7 | With `breaker` 2, the gate errors (exits 2) on two gate runs in a row | `next` opens with `stop` naming the infrastructure failures, and `advance <next job> build` is refused with the same reason | test: `F`, case "two gate errors in a row stop the run" | not written |
-| C7.3 | R7 | With `breaker` 2, a declared check fails on a job's head and also on its diff base, in two gate runs in a row | `checks.md` records the diff-base run, and `next` opens with `stop` naming the infrastructure failures | test: `F`, case "a check that also fails on the diff base is an infrastructure failure" | not written |
-| C7.4 | R7 | A gate error, then a gate run that ends without one, then another gate error | `next` prints no `stop` line | test: `F`, case "a clean gate run resets the infrastructure count" | not written |
+| C6.1 | R6 | A job's last round ends with a `VERDICT: CHANGES` review | `advance build` is refused and points at `set-aside`; `advance set-aside` moves it there with the review file named, and it is not at needs-owner | test: `F`, case "a last round with review changes is set aside" | pass |
+| C7.1 | R7 | Two jobs in a row stop on their own: one set aside after a failed last round, one at needs-owner on a fork (replaces the case "stop is the first line and names both jobs") | `next` prints no `stop` line and the next planned job starts | test: `F`, case "jobs that stop on their own failures leave the breaker closed" | pass |
+| C7.2 | R7 | With `breaker` 2, the gate errors (exits 2) on two gate runs in a row | `next` opens with `stop` naming the infrastructure failures, and `advance <next job> build` is refused with the same reason | test: `F`, case "two gate errors in a row stop the run" | pass |
+| C7.3 | R7 | With `breaker` 2, a declared check fails on a job's head and also on its diff base, in two gate runs in a row | `checks.md` records the diff-base run, and `next` opens with `stop` naming the infrastructure failures | test: `F`, case "a check that also fails on the diff base is an infrastructure failure" | pass |
+| C7.4 | R7 | A gate error, then a gate run that ends without one, then another gate error | `next` prints no `stop` line | test: `F`, case "a clean gate run resets the infrastructure count" | pass |
 | C16.1 | R16 | `factory.json` at the base sets `concurrency` to 20 | `job plan` exits 1 with one line naming `concurrency`, `20` and `15`, and no run folder, job or integration branch exists afterwards | test: `F`, case "a concurrency over 15 is refused before anything is created" | pass |
-| C17.1 | R17 | A job's last round ends `GATE: FAIL` (replaces the case "a failed last round moves to needs-owner without a reason") | `advance set-aside` moves it with a one-line reason naming the failed file; `status` shows `set-aside` and the reason in a row apart from a needs-owner job; `next` gives it no `wait` line and starts the next planned job | test: `F`, case "a failed last round is set aside with its reason" | not written |
-| C17.2 | R17 | The owner answers a set-aside job through `job answer` | the job resumes at build with `max_rounds` fresh rounds in the same run | test: `F`, case "the owner's answer gives a set-aside job fresh rounds" | not written |
+| C17.1 | R17 | A job's last round ends `GATE: FAIL` (replaces the case "a failed last round moves to needs-owner without a reason") | `advance set-aside` moves it with a one-line reason naming the failed file; `status` shows `set-aside` and the reason in a row apart from a needs-owner job; `next` gives it no `wait` line and starts the next planned job | test: `F`, case "a failed last round is set aside with its reason" | pass |
+| C17.2 | R17 | The owner answers a set-aside job through `job answer` | the job resumes at build with `max_rounds` fresh rounds in the same run | test: `F`, case "the owner's answer gives a set-aside job fresh rounds" | pass |
 | C18.1 | R18 | The Bash hook, all guards, gets `npm publish`, `pnpm publish`, `gh release create v1`, `git push --tags`, `terraform apply` and `pulumi up` | each is denied with a one-line reason, while `git push origin topic`, `rm tests/session_test.py`, `npm run build`, `terraform plan` and `pulumi preview` are still allowed | test: `H`, section "red-lines", one case per command | pass |
 | C18.2 | R18 | The same six commands with `CLAUDE_CODE_REMOTE=true` | each is denied | test: `H`, section "in a cloud session", case "still denies a red line" per command | pass |
 | C18.3 | R18 | The house rules loaded in every session | exactly one line in `plugins/jz/rules/*.md`, the common rules both sessions load, says to delete no data, sessions or bots and spend no money without the owner's go-ahead naming it | command: `grep -l 'spend no money' plugins/jz/rules/*.md` prints one file and `grep -c 'spend no money'` on it prints 1 | pass |
@@ -471,7 +471,7 @@ D27).
 
 ### Step 12: Infrastructure breaker and set aside
 
-- Status: not started
+- Status: done
 - Serves: R6, R7, R17
 - Blocked by: Step 10, Step 11
 - Owns: the next, advance and status commands and the `set-aside` stage of `plugins/jz/skills/factory/scripts/job`, the diff-base run of a failed check in `plugins/jz/skills/factory/scripts/factorylib.py`, `plugins/jz/skills/factory/config.json`, the job script's tests, Steps 2, 5, 6 and 8 of `plugins/jz/skills/factory/SKILL.md`

@@ -2,8 +2,10 @@
 """Record and move the stage of every job in a factory run.
 
     job plan <spec> [--base <ref>]     create the run and one job per eligible step
-    job next <spec>                    one line per job: start|resume|hold|wait|done <job> <stage> <note>
+    job next <spec>                    a stop line when the breaker is open, then one line per job:
+                                       start|resume|hold|wait|done <job> <stage> <note>
     job advance <job-dir> <stage> [--pr <number>] [--reason <text>]
+    job advance <job-dir> needs-owner --infra <error line>   the gate, git or GitHub erred
     job answer <job-dir> [--from <file>]   the owner's words, from the file or stdin; back to build
     job accept <job-dir> [--from <file>]   the owner's words; an approved, escalated job moves on
     job merge <job-dir>                sync, gate again, merge the step pull request
@@ -13,6 +15,13 @@
 This script is the only writer of `job.json` and `run.json`. A move is made
 only when the files the agents and the gate wrote support it; a refusal is
 one line on stderr and exit 1. Usage errors exit 2.
+
+The circuit breaker counts infrastructure failures: the gate, git or GitHub
+erroring, or a failed check that also fails on the job's diff base. Each
+gate run and merge is recorded with the failure it ended on, if any, and the
+run starts no job while the last `breaker` of them across the run all
+failed. A job's own failures never count: a last round still red is set
+aside, and the owner's answer gives it fresh rounds.
 
 Run state lives in `docs/plans/factory-<spec-slug>/` of the target
 repository. A <job-dir> is `docs/plans/factory-<spec-slug>/jobs/<job>`,
@@ -35,12 +44,11 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import factorylib as lib  # noqa: E402
 
 STAGES = ("planned", "build", "gate", "review", "approve", "merging", "merged",
-          "merge-ready", "needs-owner", "blocked")
+          "merge-ready", "needs-owner", "blocked", "set-aside")
 # Stages that hold a concurrency slot.
 ACTIVE = ("build", "gate", "review", "approve", "merging")
-# Stages a job rests at; the circuit breaker reads the order they were reached in.
-RESTING = ("merged", "merge-ready", "needs-owner", "blocked")
-STOPPED = ("needs-owner", "blocked")
+# Stages a job leaves only through `job answer`.
+STOPPED = ("needs-owner", "blocked", "set-aside")
 # The most jobs a run builds at once, whatever factory.json says.
 CONCURRENCY_CAP = 15
 
@@ -51,6 +59,10 @@ class Refusal(Exception):
 
 class Escalated(Refusal):
     """A refusal that moved the job to needs-owner before it was raised."""
+
+
+class Infrastructure(Refusal):
+    """GitHub erring, or another failure that is not the job's own; the breaker counts it."""
 
 
 def stamp():
@@ -150,7 +162,22 @@ def enter(job, stage, note):
     job["history"].append({"from": job["stage"], "to": stage, "at": stamp(), "round": job["round"], "note": note})
     job["stage"] = stage
     job["note"] = note
-    job["rested_at"] = time.time() if stage in RESTING else None
+
+
+def outcome(job, infra=""):
+    """Record a gate run or merge, with the infrastructure failure it ended on or "" for none."""
+    job.setdefault("outcomes", []).append({"at": time.time(), "infra": infra})
+
+
+def stop_on_infrastructure(job, reason):
+    outcome(job, reason)
+    job["question"] = "infrastructure: %s" % reason
+    enter(job, "needs-owner", job["question"])
+
+
+def set_aside(job, paths, reason):
+    job["question"] = ""
+    enter(job, "set-aside", last_round_note(job, paths, reason))
 
 
 def line(verb, job, note=None):
@@ -167,7 +194,7 @@ def header(path, label):
         raise Refusal("%s is missing" % label)
     with open(path, encoding="utf-8", errors="replace") as source:
         lines = [source.readline().strip() for _ in range(6)]
-    found = {"first": lines[0], "commit": "", "question": "", "escalate": []}
+    found = {"first": lines[0], "commit": "", "question": "", "escalate": [], "infra": []}
     for text in lines[1:]:
         if text.startswith("COMMIT:") and not found["commit"]:
             found["commit"] = text[len("COMMIT:"):].strip()
@@ -178,6 +205,10 @@ def header(path, label):
             reasons = text[len("ESCALATE:"):].strip()
             if reasons.lower() != "none":
                 found["escalate"] = [reason.strip() for reason in reasons.split(";") if reason.strip()]
+        elif text.startswith("INFRA:"):
+            reasons = text[len("INFRA:"):].strip()
+            if reasons.lower() != "none":
+                found["infra"] = [reason.strip() for reason in reasons.split(";") if reason.strip()]
     return found
 
 
@@ -421,13 +452,11 @@ def command_plan(args):
                 "reviews": {},
                 "question": "",
                 "note": "",
-                "rested_at": None,
+                "outcomes": [],
                 "history": [],
             }
             if step["number"] in barred:
                 enter(job, "blocked", barred[step["number"]])
-                # Never started, so it is not one of the run's finished jobs.
-                job["rested_at"] = None
             jobs.append(job)
             save(run.job_directory(identifier), job)
 
@@ -457,12 +486,15 @@ def command_plan(args):
 # next
 
 def breaker_reason(run_state, jobs):
-    rested = sorted((job for job in jobs if job.get("rested_at")), key=lambda job: job["rested_at"])
+    """Why no job may start: the run's last `breaker` gate runs and merges all ended on an infrastructure failure."""
     count = run_state["breaker"]
-    recent = rested[-count:]
-    if count > 0 and len(recent) == count and all(job["stage"] in STOPPED for job in recent):
-        return "circuit breaker: the last %d finished jobs ended at needs-owner or blocked (%s)" % (
-            count, ", ".join("%s %s" % (job["id"], job["stage"]) for job in recent))
+    if count <= 0:
+        return None
+    events = sorted((entry["at"], job["id"], entry["infra"]) for job in jobs for entry in job.get("outcomes", []))
+    recent = events[-count:]
+    if len(recent) == count and all(infra for _, _, infra in recent):
+        return "circuit breaker: %d infrastructure failures in a row (%s)" % (
+            count, "; ".join("%s %s" % (job_id, infra) for _, job_id, infra in recent))
     return None
 
 
@@ -487,7 +519,7 @@ def command_next(args):
         lines.append("stop %s" % stop)
     for job in jobs:
         stage = job["stage"]
-        if stage in ("merged", "merge-ready", "blocked"):
+        if stage in ("merged", "merge-ready", "blocked", "set-aside"):
             lines.append(line("done", job))
         elif stage == "needs-owner":
             lines.append(line("wait", job))
@@ -520,7 +552,6 @@ def start_build(run, run_state, directory, job):
             continue
         if blocker not in eligible_steps:
             enter(job, "blocked", "blocked by Step %d, which the factory does not run" % blocker)
-            job["rested_at"] = None
             save(directory, job)
             raise Refusal("%s is blocked by Step %d, which the factory does not run; it is now blocked" % (
                 job["id"], blocker))
@@ -609,36 +640,54 @@ def retry(job, note):
     enter(job, "build", note)
 
 
+def refuse_wrong_round(job, last, target):
+    """A failed round goes back to build, and a failed last round to set-aside; nothing else."""
+    if last and target == "build":
+        raise Refusal("round %d is the last round; move the job to set-aside" % job["round"])
+    if not last and target == "set-aside":
+        raise Refusal("round %d of %d is not the last round; move the job to build" % (
+            job["round"], job["round_limit"]))
+
+
 def gate_moves(run, directory, job, args, target):
     found, label = gate_evidence(run, directory, job)
     head = recorded_head(job)
     failed = found["first"] == "GATE: FAIL"
     last = job["round"] >= job["round_limit"]
+    if failed and found["infra"] and target in ("build", "set-aside"):
+        # A check that fails without the job's change is not the builder's
+        # to fix, so no round is spent on it.
+        require_commit(found, head, label)
+        job["gate"] = "FAIL"
+        stop_on_infrastructure(job, "%s (%s)" % ("; ".join(found["infra"]), label))
+        save(directory, job)
+        raise Escalated("%s fails on the diff base too, which is not the job's change; %s is now at needs-owner" % (
+            label, job["id"]))
     if target == "review":
         if found["first"] != "GATE: PASS":
             raise Refusal("%s reads `%s`, not `GATE: PASS`" % (label, found["first"]))
         require_commit(found, head, label)
         job["gate"] = "PASS"
         job["escalate"] = found["escalate"]
+        outcome(job)
         enter(job, "review", "")
-    elif target == "build":
+    elif target in ("build", "set-aside"):
         if not failed:
             raise Refusal("%s reads `%s`, not `GATE: FAIL`" % (label, found["first"]))
-        if last:
-            raise Refusal("round %d is the last round; move the job to needs-owner" % job["round"])
+        refuse_wrong_round(job, last, target)
         job["gate"] = "FAIL"
-        retry(job, "gate failed: %s" % label)
-    elif target == "needs-owner":
-        if failed and last:
-            job["gate"] = "FAIL"
-            job["question"] = last_round_note(job, [label], args.reason)
-        elif args.reason:
-            job["question"] = args.reason
+        outcome(job)
+        if last:
+            set_aside(job, [label], args.reason)
         else:
+            retry(job, "gate failed: %s" % label)
+    elif target == "needs-owner":
+        if not args.reason:
             raise Refusal("--reason is required for a move to needs-owner")
+        job["question"] = args.reason
         enter(job, "needs-owner", job["question"])
     else:
-        raise Refusal("blocked is for a builder's `STATUS: BLOCKED`; a failed last round moves to needs-owner")
+        raise Refusal("blocked is for a builder's `STATUS: BLOCKED`; a failed last round moves to set-aside")
 
 
 def review_moves(run, directory, job, args, target):
@@ -652,24 +701,22 @@ def review_moves(run, directory, job, args, target):
     if target == "approve":
         job["reviews"] = require_reviews(run, directory, job, head)
         enter(job, "approve", "")
-    elif target == "build":
+    elif target in ("build", "set-aside"):
         if not changes:
             raise Refusal("no review of round %d reads `VERDICT: CHANGES`" % job["round"])
-        if last:
-            raise Refusal("round %d is the last round; move the job to needs-owner" % job["round"])
+        refuse_wrong_round(job, last, target)
         job["reviews"] = verdicts
-        retry(job, "changes asked: %s" % ", ".join(changes))
-    elif target == "needs-owner":
-        if changes and last:
-            job["reviews"] = verdicts
-            job["question"] = last_round_note(job, changes, args.reason)
-        elif args.reason:
-            job["question"] = args.reason
+        if last:
+            set_aside(job, changes, args.reason)
         else:
+            retry(job, "changes asked: %s" % ", ".join(changes))
+    elif target == "needs-owner":
+        if not args.reason:
             raise Refusal("--reason is required for a move to needs-owner")
+        job["question"] = args.reason
         enter(job, "needs-owner", job["question"])
     else:
-        raise Refusal("blocked is for a builder's `STATUS: BLOCKED`; a failed last round moves to needs-owner")
+        raise Refusal("blocked is for a builder's `STATUS: BLOCKED`; a failed last round moves to set-aside")
 
 
 def approve_moves(run, run_state, directory, job, args, target):
@@ -705,6 +752,12 @@ def approve_moves(run, run_state, directory, job, args, target):
 
 def advance(run, run_state, directory, job, args):
     source, target = job["stage"], args.stage
+    if args.infra:
+        if target != "needs-owner" or source not in ACTIVE:
+            raise Refusal("--infra moves a job at %s to needs-owner; %s is at %s" % (
+                ", ".join(ACTIVE), job["id"], source))
+        stop_on_infrastructure(job, " ".join(args.infra.split()))
+        return
     if source == "needs-owner" and target == "needs-owner":
         # A refusal that parked the job may be followed by the caller's own move.
         return
@@ -714,9 +767,9 @@ def advance(run, run_state, directory, job, args):
         build_to_gate(run, directory, job, args)
     elif source == "build" and target in ("needs-owner", "blocked"):
         build_stopped(run, directory, job, args, target)
-    elif source == "gate" and target in ("review", "build", "needs-owner", "blocked"):
+    elif source == "gate" and target in ("review", "build", "set-aside", "needs-owner", "blocked"):
         gate_moves(run, directory, job, args, target)
-    elif source == "review" and target in ("approve", "build", "needs-owner", "blocked"):
+    elif source == "review" and target in ("approve", "build", "set-aside", "needs-owner", "blocked"):
         review_moves(run, directory, job, args, target)
     elif source == "approve" and target in ("merging", "merge-ready", "needs-owner"):
         approve_moves(run, run_state, directory, job, args, target)
@@ -738,7 +791,14 @@ def command_advance(args):
     outer = locked(run.directory) if args.stage == "build" else contextlib.nullcontext()
     with outer, locked(directory):
         job = load(directory)
-        advance(run, run_state, directory, job, args)
+        try:
+            advance(run, run_state, directory, job, args)
+        except lib.FactoryError as failure:
+            # git or the gate erred: the job stays where it was, and the breaker counts it.
+            job = load(directory)
+            outcome(job, " ".join(str(failure).split()))
+            save(directory, job)
+            raise
         save(directory, job)
         print(line("moved", job, "round %d%s" % (job["round"], ", " + job["note"] if job["note"] else "")))
     return 0
@@ -767,8 +827,8 @@ def command_answer(args):
     with locked(directory):
         job = load(directory)
         builder_blocked = job["stage"] == "blocked" and job["history"][-1]["from"] == "build"
-        if job["stage"] != "needs-owner" and not builder_blocked:
-            raise Refusal("%s is at %s; `job answer` takes a job at needs-owner, or one its builder blocked" % (
+        if job["stage"] not in ("needs-owner", "set-aside") and not builder_blocked:
+            raise Refusal("%s is at %s; `job answer` takes a job at needs-owner or set-aside, or one its builder blocked" % (
                 job["id"], job["stage"]))
         words = owner_words(args)
         name = "feedback-%d.md" % next_numbered(directory, "feedback")
@@ -824,15 +884,15 @@ def command_accept(args):
 # merge and final
 
 def gh(cwd, *args):
-    """Run gh; returns its stdout, or raises Refusal with its last error line."""
+    """Run gh; returns its stdout, or raises Infrastructure with its last error line."""
     try:
         done = subprocess.run(["gh"] + list(args), cwd=cwd, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as failure:
-        raise Refusal("gh could not be run: %s" % failure)
+        raise Infrastructure("gh could not be run: %s" % failure)
     if done.returncode != 0:
         message = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise Refusal("gh %s failed: %s" % (" ".join(args[:2]), message[-1] if message else "exit %d" % done.returncode))
+        raise Infrastructure("gh %s failed: %s" % (" ".join(args[:2]), message[-1] if message else "exit %d" % done.returncode))
     return done.stdout.decode("utf-8", "replace").strip()
 
 
@@ -851,7 +911,7 @@ def merge(run, run_state, directory, job):
     try:
         pull = json.loads(gh(worktree, "pr", "view", str(job["pr"]), "--json", "baseRefName,headRefOid"))
     except ValueError:
-        raise Refusal("gh pr view did not return JSON")
+        raise Infrastructure("gh pr view did not return JSON")
     base_name = pull.get("baseRefName")
     if base_name in config["protected_branches"]:
         raise Refusal("pull request %d targets the protected branch %s" % (job["pr"], base_name))
@@ -877,19 +937,22 @@ def merge(run, run_state, directory, job):
         raise Refusal("the rebase onto %s stopped on a conflict" % target)
     new = lib.git(worktree, "rev-parse", "HEAD")
 
-    def undo(reason):
+    def undo(reason, kind=Refusal):
         # The remote still holds the old head, so the worktree goes back to
         # it and the next builder starts from what was reviewed.
         lib.git(worktree, "reset", "--quiet", "--hard", old, check=False)
-        return Refusal(reason)
+        return kind(reason)
 
     try:
         result = lib.run_gate(worktree, run_state["spec"], job["step"], job["base"]["sha"], target)
     except lib.FactoryError as failure:
-        raise undo("the gate after the sync could not run: %s" % failure)
+        raise undo("the gate after the sync could not run: %s" % failure, Infrastructure)
     report = run.relative(lib.write_report(result, round_directory(directory, job), "merge-checks"))
+    if not result["infra"]:
+        outcome(job)
     if result["verdict"] != "PASS":
-        raise undo("the gate after the sync failed: %s (%s)" % ("; ".join(result["reasons"]), report))
+        raise undo("the gate after the sync failed: %s (%s)" % ("; ".join(result["reasons"]), report),
+                   Infrastructure if result["infra"] else Refusal)
     allowed = job["accepted"]["reasons"] if job["accepted"] else []
     unanswered = [reason for reason in result["escalate"] if reason not in allowed]
     if unanswered:
@@ -901,7 +964,7 @@ def merge(run, run_state, directory, job):
             lib.git(worktree, "push", "--quiet", "--force-with-lease=%s:%s" % (branch, old),
                     "origin", "%s:%s" % (branch, branch))
         except lib.FactoryError as failure:
-            raise undo("the push of the synced branch was rejected: %s" % failure)
+            raise undo("the push of the synced branch was rejected: %s" % failure, Infrastructure)
     if new != old:
         job["synced"] = {"from": reviewed_head(job, old), "to": new}
     job["head"] = new
@@ -937,10 +1000,13 @@ def command_merge(args):
         try:
             head = merge(run, run_state, directory, job)
         except (Refusal, lib.FactoryError) as failure:
+            if isinstance(failure, (Infrastructure, lib.FactoryError)):
+                outcome(job, "merge failed: %s" % failure)
             job["question"] = "merge failed: %s" % failure
             enter(job, "needs-owner", job["question"])
             save(directory, job)
             raise Escalated("%s; %s is now at needs-owner" % (failure, job["id"]))
+        outcome(job)
         enter(job, "merged", "pull request %d merged at %s" % (job["pr"], short(head)))
         save(directory, job)
         print(line("merged", job))
@@ -1062,6 +1128,8 @@ def main():
     move.add_argument("stage", choices=STAGES)
     move.add_argument("--pr", type=int, help="the step's pull request, required on the first move to gate")
     move.add_argument("--reason", help="the one question for the owner, for a move to needs-owner")
+    move.add_argument("--infra", metavar="LINE",
+                      help="the gate, git or GitHub error that stopped the job, for a move to needs-owner")
     move.set_defaults(run=command_advance)
 
     answer = commands.add_parser("answer", help="the owner's words on stdin; the job builds again")

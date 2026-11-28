@@ -163,7 +163,8 @@ A2: object. R2 names two tenants.
 Save that as `round-<N>-answers.md`. Append one row per decided question to
 `decisions.tsv`: the next `D<n>`, the round, the question with its lettered
 options, the tier, the three picks with `none` where no second opinion was
-asked, each pick with the family that made it, such as `B (Claude)`, the
+asked, each pick with the family that made it and no model or version, such as
+`B (Claude)`, the
 decision, and the reason. The file is append-only.
 
 Start the asking skill again with the answers file: a fresh subagent that

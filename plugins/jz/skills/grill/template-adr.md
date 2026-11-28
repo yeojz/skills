@@ -1,6 +1,6 @@
 # <Short title of the decision>
 
-Sign-off: <the git user.name of the person who chose, or the coordinator's family, such as Claude>
+Sign-off: <the git user.name of the person who chose, or the coordinator's family with no model or version, such as Claude>
 <A family sign-off only: Opinions: coordinator <pick> (<family>); worker <pick> (<family>); reviewer <pick> (<family>)>
 
 <One to three sentences: the context, what was decided, and why.>

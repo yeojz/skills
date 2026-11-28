@@ -12,6 +12,10 @@ Spec: `docs/specs/<slug>.md`. Status: <the spec's own status line, read with gre
 Request: <typed text, a failing command, or issue <n>>, saved in `<notes folder>/request.md`.
 Outcome: Accept. <Why, in one line.>
 
+## Task
+
+<The spec's Task section, as written: at most three lines.>
+
 ## Problem
 
 <Who has the problem and what it costs them, as the spec states it.>

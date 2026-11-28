@@ -5,6 +5,10 @@ Status: draft
 
 Glossary: `CONTEXT.md`. ADRs: `docs/adr/`.
 
+## Task
+
+<The task in the owner's terms, at most three lines: what is to be built or fixed, and for whom.>
+
 ## Problem
 
 <Who has the problem and what it costs them, in two or three sentences.>
@@ -46,6 +50,7 @@ Rules:
 - A step can be demoed or checked on its own and fits in one fresh session. Prefactoring goes first.
 - Every step carries a Risk line and a Surfaces line, each asked in the round that settled the step. Risk is high for data, money, auth, migrations, concurrency or anything hard to undo. Surfaces lists ui when someone sees the change on a screen and security for auth, permissions, input reaching a query, shell or HTML, secrets or payments.
 - A spec written through `handsfree` numbers its Decisions `D1`, `D2` as the run's decision log does, ADR-tier ones first, each with the options, every pick and the chosen one.
+- The Task section restates the task in at most three lines, so a reader can check the spec answers what was asked.
 - No file paths or code in Requirements; they describe outcomes, and code changes.
 Delete this comment before saving.
 -->

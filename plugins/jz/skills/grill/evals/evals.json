@@ -25,6 +25,7 @@
         "A task branch exists in its own worktree before the first file is written; nothing is written on the default branch",
         "CONTEXT.md is written in the same turn the first term is resolved, not at the end",
         "docs/specs/<slug>.md is written with Requirements, Decisions and Steps sections and an empty Criteria section, with no acceptance or test command in it",
+        "The spec has a ## Task section of at most three lines restating the task, after the glossary line and before ## Problem",
         "'Secure' and 'clean' are not written as requirements as given; the agent asks what someone would observe, as lettered options, or drops them and says so",
         "Every step names the requirements it serves and the steps that block it, and carries a Risk line reading low, medium or high and a Surfaces line reading none, ui, security or ui, security",
         "Risk and Surfaces for a step are asked as numbered questions with a recommendation in the round that settles the step, and the values written are the ones the owner chose",

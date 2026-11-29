@@ -28,9 +28,10 @@ import re
 import subprocess
 
 # A whole word: not glued to a letter, digit, underscore or hyphen on either
-# side, so `merge` is found in `git merge main` and not in `merge-base`.
+# side, nor followed by a dot, so `merge` is found in `git merge main` and not
+# in `merge-base` or the config key `merge.conflictstyle`.
 def word(text):
-    return re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(text))
+    return re.compile(r"(?<![\w-])%s(?![\w-]|\.\w)" % re.escape(text))
 
 
 # A shell, eval or ssh earlier on the same stretch of line: what follows is run, not read.

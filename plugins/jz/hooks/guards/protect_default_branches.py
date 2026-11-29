@@ -31,13 +31,15 @@ def check(context):
                     "to disarm auto-merge, the owner runs gh pr merge --disable-auto themselves.", ADVICE)
     if context.runs("gh", "api") and MERGE_ENDPOINT.search(context.text):
         return Deny("Blocked: this gh api call merges a pull request or a branch, and merging is the owner's click on GitHub.", ADVICE)
-    if not context.runs("git", "push") or context.flag(r"--dry-run|-n"):
+    pushes = [piece for piece in context.running("git", "push") if not piece.flag(r"--dry-run|-n")]
+    if not pushes:
         return None
     protected = context.protected_branches()
-    named = sorted(name for name in protected if context.has(name) or context.has("origin/" + name))
+    named = sorted(name for name in protected
+                   if any(piece.has(name) or piece.has("origin/" + name) for piece in pushes))
     if named:
         return Deny("Blocked: this push names %s, and the default branch moves only through a merged pull request." % ", ".join(named), ADVICE)
-    if context.flag(EVERY_BRANCH):
+    if any(piece.flag(EVERY_BRANCH) for piece in pushes):
         return Deny("Blocked: this push selects its branches wholesale or by pattern, which reaches the default branch; "
                     "push one branch by name.", ADVICE)
     if context.branch in protected:

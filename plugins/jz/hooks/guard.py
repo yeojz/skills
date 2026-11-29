@@ -8,8 +8,9 @@ rule never blocks an ordinary Bash call; the exit code stays 0 in that case
 because a non-zero code other than 2 is shown to the user as a hook error and
 allows the call anyway.
 
-The guards read the command as text (see guards/__init__.py), and each one
-returns early on a line that does not name what it judges. Denying guards
+The guards read the command as text, cut into pieces at shell separators
+with here-document bodies and quoted prose blanked (see guards/__init__.py),
+and each one returns early on a line where no piece names what it judges. Denying guards
 run first, so a line that both denies and asks is denied.
 
 JZ_GUARDS, a comma-separated list of guard names, restricts the run to those

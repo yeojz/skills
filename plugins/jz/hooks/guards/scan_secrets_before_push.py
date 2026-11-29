@@ -127,7 +127,7 @@ def incomplete(error):
 
 
 def check(context):
-    if not context.runs("git", "push") or context.flag(r"--dry-run|-n"):
+    if all(piece.flag(r"--dry-run|-n") for piece in context.running("git", "push")):
         return None
     patch = unpublished_patch(context)
     if patch is None:

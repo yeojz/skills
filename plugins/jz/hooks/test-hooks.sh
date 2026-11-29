@@ -163,7 +163,18 @@ run $G '"git pull --rebase=merges"'                  "pull --rebase=merges"     
 run $G '"git pull -r"'                               "pull -r"                                    allow
 run $G '"git -c pull.rebase=true pull origin main"'  "config on the line does not count"          deny
 run $G '"gh pr merge 5"'                             "gh pr merge belongs to the protect guard"   allow
-run $G '"git commit -m \"merge main notes\""'        "the words in a message deny: text is text"  deny
+run $G '"git commit -m \"merge main notes\""'        "a quoted message is prose, not a merge"     allow
+run $G '"git commit -F - <<'"'"'EOF'"'"'\nfix: guard\n\nAvoids a merge without a rebase.\nEOF"' "a merge word in a commit heredoc"  allow
+run $G '"python3 - <<'"'"'EOF'"'"'\nprint(\"open a git pull request\")\nEOF"' "pull request in a Python heredoc" allow
+run $G '"python3 -c \"print(1)  # git pull request\""' "pull request in a python3 -c string"    allow
+run $G '"cat <<-EOF\n\tgit merge main\n\tEOF"'       "an indented terminator closes the heredoc"  allow
+run $G '"git commit -m \"merge it\" && git merge main"' "a real merge after a quoted message"    deny
+run $G '"git commit -F - <<EOF\nmsg\nEOF\ngit merge main"' "a real merge after the heredoc ends"    deny
+run $G '"cat <<EOF\ngit merge main"'                 "a heredoc that never ends is not blanked"   deny
+run $G '"bash <<EOF\ngit merge main\nEOF"'           "a heredoc fed to a shell runs"              deny
+run $G '"bash -c \"git merge topic\""'               "a string handed to bash -c runs"            deny
+run $G '"git pull origin \"main\""'                  "a quoted single word still counts"          deny
+run $G '"git commit -m \"x\" \"unterminated && git merge main"' "an unclosed quote is not blanked" deny
 
 printf '\nrequire-pr-skill\n'
 G=require-pr-skill
@@ -245,6 +256,11 @@ run $G '"git push --repo=origin"'                    "--repo"                   
 run $G '"git push origin refs/heads/*:refs/heads/*"' "wildcard refspec"                           deny "$P"
 run $G '"git push --dry-run origin main"'            "a dry run moves nothing"                    allow "$P"
 run $G '"git push origin main-fix"'                  "a branch named main-fix is not main"        allow "$P"
+run $G '"git push -u origin feature && gh pr create --draft --base main --title t"' "--base main on a later gh call" allow "$P"
+run $G '"gh pr create --draft --title t --body \"Guards deny git push --tags and pushes to main\""' "push words in a --body" allow "$P"
+run $G '"gh pr create --draft --base main --title t && git push origin main"' "a real push of main after gh" deny "$P"
+run $G '"git push origin \"main\""'                  "main quoted as a single word"               deny "$P"
+run $G '"git push \\\n  origin main"'                "push main across a line continuation"       deny "$P"
 run $G '"git push origin feature && git push origin main"' "main after a feature push"             deny "$P"
 run $G '"GIT_TRACE=1 git push origin main"'          "push main behind an assignment"             deny "$P"
 run $G '"nohup git push origin HEAD:main"'           "push main behind a wrapper"                 deny "$P"
@@ -288,6 +304,9 @@ run all '"rm tests/session_test.py"'                 "deleting a test file named
 run all '"npm run build"'                            "npm run build"                              allow "$P"
 run all '"terraform plan"'                           "terraform plan"                             allow "$P"
 run all '"pulumi preview"'                           "pulumi preview"                             allow "$P"
+run all '"git commit -m \"docs: git push --tags is a red line\""' "push --tags inside a commit message" allow "$P"
+run all '"gh pr create --draft --title t --body \"Red lines: git push --tags, npm publish\""' "red-line words in a --body" allow "$P"
+run all '"git commit -m x && git push --tags"'       "a real push --tags after a commit"          deny "$P"
 reason red-lines '"npm publish"' "the reason names the red line and the owner" 'go-ahead' "$P"
 
 printf '\nscan-secrets-before-push\n'
@@ -333,7 +352,8 @@ run all '"git push --force origin feature"'          "force push asks"          
 run all '"git push origin feature"'                  "plain feature push with everything published" allow "$P"
 run all '"git log --oneline | head -n 3"'            "read-only pipeline"                         allow "$P"
 run all '"bash -c \"git push origin main\""'         "push of main inside a nested shell"         deny "$P"
-run all '"cat <<EOF\ngit push origin main\nEOF"'     "push of main inside a here-document: text is text" deny "$P"
+run all '"cat <<EOF\ngit push origin main\nEOF"'     "push of main inside a here-document is data" allow "$P"
+run all '"sh <<EOF\ngit push origin main\nEOF"'      "push of main in a heredoc fed to sh"        deny "$P"
 run all '"git commit -m \"costs $5\""'               "a dollar in a message is only text"         allow "$P"
 run all '"git -C \"$REPO\" status"'                  "a variable on a read-only line"             allow "$P"
 

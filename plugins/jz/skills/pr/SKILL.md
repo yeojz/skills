@@ -33,8 +33,8 @@ A push, a draft PR and a force push pinned with
 Ready and any other force push wait for a go-ahead that names them; the
 `confirm-remote-writes` guard asks the host for those, so do not ask again
 in prose, except in a cloud session (Cloud session, below). Merging a PR and
-pushing to the default branch are the owner's; `protect-default-branches`
-guard denies both.
+pushing to the default branch are the owner's; the `owner-only` guard
+denies both.
 
 ## Workflow
 

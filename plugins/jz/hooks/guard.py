@@ -14,12 +14,14 @@ and each one returns early on a line where no piece names what it judges. Denyin
 run first, so a line that both denies and asks is denied.
 
 JZ_GUARDS, a comma-separated list of guard names, restricts the run to those
-guards; the test suite uses it to exercise one guard at a time.
+guards; the test suite uses it to exercise one guard at a time. A guard also
+answers to the names in its ALIASES, so a setting written for a guard that
+was folded into another keeps working.
 
 In a Claude Code cloud session (CLAUDE_CODE_REMOTE=true) the guards whose
 workflow the cloud session cannot follow are skipped: it has no gh to open a
 PR with the pr skill, and runs with no one watching for an ask. The
-red-line, default-branch, rebase, artifact and secret guards still run; the cloud
+owner-only, rebase, artifact and secret guards still run; the cloud
 rules recover a rejected push by rebasing. JZ_GUARDS_SKIP, a comma-separated list of guard
 names, skips those guards anywhere and, when set, replaces the cloud list, so
 JZ_GUARDS_SKIP=none runs every guard in the cloud.
@@ -33,16 +35,14 @@ from guards import Ask, Context, Deny
 from guards import (  # noqa: E402
     confirm_remote_writes,
     no_claude_artifacts,
-    protect_default_branches,
+    owner_only,
     rebase_not_merge,
-    red_lines,
     require_pr_skill,
     scan_secrets_before_push,
 )
 
 GUARDS = [
-    red_lines,
-    protect_default_branches,
+    owner_only,
     rebase_not_merge,
     require_pr_skill,
     no_claude_artifacts,
@@ -70,13 +70,17 @@ def skipped_names():
     return set()
 
 
+def names_of(guard):
+    return {guard.NAME, *getattr(guard, "ALIASES", ())}
+
+
 def selected_guards():
     guards = GUARDS
     if os.environ.get("JZ_GUARDS"):
         wanted = names_in("JZ_GUARDS")
-        guards = [guard for guard in guards if guard.NAME in wanted]
+        guards = [guard for guard in guards if names_of(guard) & wanted]
     skipped = skipped_names()
-    return [guard for guard in guards if guard.NAME not in skipped]
+    return [guard for guard in guards if not names_of(guard) & skipped]
 
 
 def main():

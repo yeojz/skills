@@ -161,7 +161,12 @@ run $G '"git merge-tree --write-tree origin/main HEAD"' "merge-tree only compute
 run $G '"git merge-file a b c"'                      "merge-file"                                 allow
 run $G '"git mergetool"'                             "mergetool"                                  allow
 run $G '"git log --merges --oneline"'                "log --merges"                               allow
-run $G '"git rebase --rebase-merges origin/main"'    "rebase --rebase-merges"                     allow
+run $G '"git rebase --rebase-merges origin/main"'    "rebase --rebase-merges keeps merges"        deny
+run $G '"git rebase --rebase-merges=rebase-cousins origin/main"' "--rebase-merges with a mode"     deny
+run $G '"git rebase -r origin/main"'                 "rebase -r keeps merges"                     deny
+run $G '"git rebase -ir origin/main"'                "-r inside a cluster"                        deny
+run $G '"git rebase -i origin/main"'                 "an interactive rebase"                      allow
+run $G '"git rebase --no-rebase-merges origin/main"' "--no-rebase-merges flattens"                allow
 run $G '"git config merge.conflictstyle zdiff3"'     "a merge.* config key"                       allow
 run $G '"git config pull.rebase true"'               "a pull.* config key"                        allow
 run $G '"git merge main."'                           "a trailing dot still ends the word"         deny
@@ -169,7 +174,10 @@ run $G '"git rebase origin/main"'                    "rebase"                   
 run $G '"git pull"'                                  "plain pull"                                 deny
 run $G '"git pull origin main"'                      "pull without --rebase"                      deny
 run $G '"git pull --rebase origin main"'             "pull --rebase"                              allow
-run $G '"git pull --rebase=merges"'                  "pull --rebase=merges"                       allow
+run $G '"git pull --rebase=merges"'                  "pull --rebase=merges keeps merges"          deny
+run $G '"git pull --rebase=false"'                   "pull --rebase=false merges"                 deny
+run $G '"git pull --rebase=true origin topic"'       "pull --rebase=true"                         allow
+run $G '"git pull --rebase=interactive"'             "pull --rebase=interactive"                  allow
 run $G '"git pull -r"'                               "pull -r"                                    allow
 run $G '"git -c pull.rebase=true pull origin main"'  "config on the line does not count"          deny
 run $G '"gh pr merge 5"'                             "gh pr merge belongs to the protect guard"   allow

@@ -194,7 +194,7 @@ check that fails, then a test, with prose last.
 | Ask before a `gh pr create` without `--draft`, `gh pr ready` and any force push not pinned with `--force-with-lease=<branch>:<sha>` | `confirm-remote-writes` guard, PreToolUse |
 | Never push to a default branch and never merge a pull request; the owner merges on GitHub | `owner-only` guard, PreToolUse, local and cloud |
 | Commit, push and open PRs through the `pr` skill | `require-pr-skill` guard, PreToolUse, from the transcript the payload names; a host whose payload carries no transcript path is not gated |
-| Rebase, never merge a branch in; a checkout may fast-forward with `--ff-only` | `rebase-not-merge` guard, PreToolUse |
+| Rebase, never merge a branch in, and never keep merge commits through a rebase; a checkout may fast-forward with `--ff-only` | `rebase-not-merge` guard, PreToolUse |
 | Never publish a package with npm or pnpm, create a GitHub release, push tags, run `terraform apply` or `pulumi up` without a go-ahead from the owner that names it | `owner-only` guard, PreToolUse, local and cloud: a whole-word match on the command text, denied |
 | Delete no data, sessions or bots and spend no money without a go-ahead from the owner that names it | nothing; `decisions.md` states it |
 | No secret, token or credential reaches a remote | `scan-secrets-before-push` guard, PreToolUse, through betterleaks or gitleaks when installed |

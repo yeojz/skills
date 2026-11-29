@@ -25,7 +25,7 @@
 - Never pass `--no-verify`.
 - Fix what the hook reports instead of bypassing it.
 
-- Keep history linear: rebase, never merge a branch in. No `git merge` other than `--ff-only`, and no `git pull` without `--rebase`; the `rebase-not-merge` guard denies the rest.
+- Keep history linear: rebase, never merge a branch in. No `git merge` other than `--ff-only`, no `git pull` without `--rebase`, and no `git rebase --rebase-merges`; the `rebase-not-merge` guard denies the rest.
 - Push a branch without asking; it can be withdrawn. Force-push only with `--force-with-lease=<branch>:<sha>`, which fails safe and needs no question. Marking a PR ready and any other force push need a go-ahead that names them, and one go-ahead covers everything it names.
 - Never push to the default branch, `main`, `master`, `develop`, `trunk` or whatever `origin/HEAD` names, and never merge a PR or arm auto-merge, even when asked; the owner merges on GitHub. The `protect-default-branches` guard denies both.
 - Mark a PR ready only when the go-ahead or the brief named it, and only after `verify` passes on the pushed head and no check has failed.

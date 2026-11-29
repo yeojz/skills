@@ -155,6 +155,16 @@ run $G '"git fetch && git merge origin/main"'        "merge after &&"           
 run $G '"git merge --ff-only origin/main"'           "ff-only is a fast-forward"                  allow
 run $G '"git merge --abort"'                         "merge --abort"                              allow
 run $G '"git merge-base main HEAD"'                  "merge-base is another word"                 allow
+run $G '"git merge-base --is-ancestor origin/main HEAD"' "merge-base --is-ancestor"               allow
+run $G '"git merge-base --fork-point origin/main"'   "merge-base --fork-point"                    allow
+run $G '"git merge-tree --write-tree origin/main HEAD"' "merge-tree only computes a result"       allow
+run $G '"git merge-file a b c"'                      "merge-file"                                 allow
+run $G '"git mergetool"'                             "mergetool"                                  allow
+run $G '"git log --merges --oneline"'                "log --merges"                               allow
+run $G '"git rebase --rebase-merges origin/main"'    "rebase --rebase-merges"                     allow
+run $G '"git config merge.conflictstyle zdiff3"'     "a merge.* config key"                       allow
+run $G '"git config pull.rebase true"'               "a pull.* config key"                        allow
+run $G '"git merge main."'                           "a trailing dot still ends the word"         deny
 run $G '"git rebase origin/main"'                    "rebase"                                     allow
 run $G '"git pull"'                                  "plain pull"                                 deny
 run $G '"git pull origin main"'                      "pull without --rebase"                      deny

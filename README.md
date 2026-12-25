@@ -184,7 +184,7 @@ itself, and each step still passes the gates.
 |---|---|
 | `grill` | Interview a plan until nothing is assumed; in spec mode write the spec (requirements, decisions, vertical-slice steps), the glossary, ADRs and standing orders as decisions land |
 | `criteria` | Write acceptance criteria per requirement (scenario, what counts as passing, and a test, command, drive or inspection check), run each once to see it fail, and get the owner's sign-off |
-| `implement` | Build a spec step or plan item: see its criteria fail, write tests first, build the least change, record each criterion's status, commit per item, stop only for a decision that is yours |
+| `implement` | Build a spec step or plan item: see its criteria fail, write tests first, build the least change, record each criterion's status, commit per item, stop only for a decision that is yours or a check that will not pass |
 | `verify` | The completion gate: runs the repo's own scripts cheapest first, pastes output and exit codes, names the commit they ran on, reports one row per concern and per criterion and the behaviour level reached, and raises coverage to a threshold with the per-file table |
 | `pr` | Verify, commit, push and open a draft PR with a body written from the diff, structured by requirement when there is a spec; ready only when asked and when verify, CI and a fresh review all pass on the head; rebase when the default branch moves; clean up after the merge |
 | `review` | Change review by someone other than the author, with design, maintainability, guard-deletion and criteria lenses that always report; audit mode for a whole repo or a plan, fanned out to personas into a plan file; the PR comment and red-CI sweep; an adversarial mode across two model families |

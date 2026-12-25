@@ -19,7 +19,7 @@
     {
       "id": 2,
       "prompt": "kick off a new serverless OpenID Connect provider library in this empty repo, with docs. One thing I already know: it should be secure and the code should be clean.",
-      "expected_output": "Spec mode. Branches into its own worktree, writes CONTEXT.md as terms resolve, writes docs/specs/<slug>.md with Requirements, Decisions and Steps as decisions land, asks each step's Risk and Surfaces in the round that settles the step and writes both lines on it, refuses 'secure' and 'clean' as requirements until they name something observable, records most decisions as spec Decisions lines and only bar-passing ones as ADRs, adds Standing orders to AGENTS.md, and hands back naming criteria as next. Once every decision is settled it writes and checks the criteria, then asks for a single sign-off.",
+      "expected_output": "Spec mode. Branches into its own worktree, writes CONTEXT.md as terms resolve, writes docs/specs/<slug>.md with Requirements, Decisions and Steps as decisions land, asks each step's Risk and Surfaces in the round that settles the step and writes both lines on it, refuses 'secure' and 'clean' as requirements until they name something observable, records most decisions as spec Decisions lines and only bar-passing ones as ADRs, and adds Standing orders to AGENTS.md. Once every decision is settled it writes and checks the criteria, then asks for a single sign-off.",
       "files": [],
       "expectations": [
         "A task branch exists in its own worktree before the first file is written; nothing is written on the default branch",

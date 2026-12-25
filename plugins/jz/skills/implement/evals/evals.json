@@ -48,7 +48,7 @@
     {
       "id": 4,
       "prompt": "Continue with @docs/plans/2026-09-08-1120-coverage-push.md and address the remaining tasks.",
-      "expected_output": "The skill resumes at the first item not already marked done. While working item 4, the test suite fails and the fix requires a decision outside the item's scope. The skill reports item 4 as blocked with the failing command and its output, does not mark it done, continues with the remaining independent items, and the final report names item 4 as blocked rather than claiming the plan is complete.",
+      "expected_output": "The skill resumes at the first item not already marked done. While working item 4, the test suite fails and three attempts do not fix it. The skill marks item 4 blocked with the failing command and its output, commits nothing of it, stops, and reports what was tried and which items remain.",
       "files": [
         "docs/plans/2026-09-08-1120-coverage-push.md",
         "packages/utils/src/config-loader.ts",
@@ -61,7 +61,7 @@
         "Runs the verify skill for item 4 and shows the failing command output",
         "Marks item 4 as blocked in the plan file, not as done, and records what is blocking it",
         "Does not work around the failing test to make the suite green",
-        "Continues with the remaining items after recording item 4 as blocked",
+        "Stops after recording item 4 as blocked, commits nothing of it, and lists the later items as not started",
         "Final report does not say all tasks or all phases are complete",
         "Final report lists item 4 as blocked and names it as an explicit next step"
       ]

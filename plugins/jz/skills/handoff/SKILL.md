@@ -27,7 +27,10 @@ skill's Cloud session section says; a failed lookup is `PR: not checked`,
 never "no PR". Read the spec, its Decisions and any ADR the branch adds.
 Uncommitted or unpushed work is lost with a cloud session: say so first and
 offer to commit and push it through the `pr` skill. Until it is pushed, the
-prompt carries `git diff "origin/$base"` when that is under about 50 lines.
+prompt carries the work itself when it is under about 50 lines:
+`git diff "$(git merge-base "origin/$base" HEAD)"` and each untracked file
+`git status` lists. Over that, list the paths and say they are lost unless
+pushed.
 
 ### Step 2: Write the prompt
 
@@ -39,7 +42,8 @@ One fenced block, last in the reply, holding:
   Anything not proven in this session is `unverified`, with the command to
   run: a commit is not proof
 - what remains, in order, each with its files and the check that means done;
-  items that share no file may run in parallel, one subagent each
+  items that share no file, and where neither needs the other's output, may run
+  in parallel, one subagent each; name which item waits for which
 - decisions agreed in this session that no file holds, marked `unlogged`,
   each with where it belongs
 - questions the owner still owes, as lettered options with a

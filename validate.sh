@@ -261,36 +261,26 @@ else
   bad "hook regression suite failed, run $PLUGIN/hooks/test-hooks.sh to see which case"
 fi
 
-printf '\nFactory scripts\n'
-# The factory's stages and gate are scripts, so they are checked the way the
-# hooks are: executable, compiling, and passing their own suite.
-FACTORY="$PLUGIN/skills/factory/scripts"
-for f in "$FACTORY/job" "$FACTORY/gate" "$FACTORY/test-factory.sh"; do
-  [ -x "$f" ] || bad "$(basename "$f"): not executable"
+printf '\nDeprecated\n'
+# Deprecated skills and hooks stay out of the plugin, so no install loads them,
+# and nothing in the plugin may send a session to one of them.
+for dir in skills-deprecated/*/; do
+  name="$(basename "$dir")"
+  [ -e "$PLUGIN/skills/$name" ] && bad "$name: deprecated, and still under $PLUGIN/skills"
+  hits="$(grep -rnE "\`$name\`|jz:$name|skills/$name/|$name (session|skill|run)\b" "$PLUGIN" --include='*.md' --include='*.json' --include='*.sh' --include='*.py')"
+  [ -z "$hits" ] || bad "$name: deprecated, and still named in the plugin:
+$hits"
+  note "skill $name"
 done
-for f in "$FACTORY/job" "$FACTORY/gate" "$FACTORY/factorylib.py"; do
-  python3 -m py_compile "$f" 2>/dev/null || bad "$(basename "$f"): does not compile"
-  note "$(basename "$f")"
+for f in hooks-deprecated/*; do
+  name="$(basename "$f")"
+  [ "$name" = README.md ] && continue
+  [ -e "$PLUGIN/hooks/$name" ] && bad "$name: deprecated, and still under $PLUGIN/hooks"
+  hits="$(grep -rnF "$name" "$PLUGIN" --include='*.md' --include='*.json' --include='*.sh' --include='*.py')"
+  [ -z "$hits" ] || bad "$name: deprecated, and still named in the plugin:
+$hits"
+  note "hook $name"
 done
-if "$FACTORY/test-factory.sh" >/dev/null 2>&1; then
-  note "factory regression suite passed"
-else
-  bad "factory regression suite failed, run $FACTORY/test-factory.sh to see which case"
-fi
-
-printf '\nCoordinate scripts\n'
-# The coordinate skill's ledger moves are a script too, checked the same way.
-COORDINATE="$PLUGIN/skills/coordinate/scripts"
-for f in "$COORDINATE/unit" "$COORDINATE/test-coordinate.sh"; do
-  [ -x "$f" ] || bad "$(basename "$f"): not executable"
-done
-python3 -m py_compile "$COORDINATE/unit" 2>/dev/null || bad "unit: does not compile"
-note "unit"
-if "$COORDINATE/test-coordinate.sh" >/dev/null 2>&1; then
-  note "coordinate regression suite passed"
-else
-  bad "coordinate regression suite failed, run $COORDINATE/test-coordinate.sh to see which case"
-fi
 
 printf '\nPlugin validation\n'
 # Claude Code's own validator is the authority on the manifests. It is optional
@@ -307,10 +297,10 @@ fi
 
 printf '\nMakefile\n'
 # A dry run proves every target parses and names a script that exists.
-if make -n validate test >/dev/null 2>&1; then
+if make -n validate test test-deprecated >/dev/null 2>&1; then
   note "make targets parse"
 else
-  bad "Makefile: a target failed to parse, run 'make -n validate test'"
+  bad "Makefile: a target failed to parse, run 'make -n validate test test-deprecated'"
 fi
 
 if [ "$fail" = 0 ]; then

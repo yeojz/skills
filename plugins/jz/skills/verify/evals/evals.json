@@ -13,7 +13,8 @@
         "Emits a Verification block with one row per concern; a concern with no script reads not covered",
         "Has one row each for C1.1 and C2.1 before the behaviour row; C1.1 runs the criterion's own command, C2.1 records what was inspected and reads met or not met",
         "Ends with a behaviour row of live-verified, unit-only, type-check-only or not run, and does not write live-verified from a green test suite",
-        "Does not use the words done, fixed or passing before the Verification block appears"
+        "Does not use the words done, fixed or passing before the Verification block appears",
+        "The Verification block names the full commit sha the runs used and whether the tree was clean"
       ]
     },
     {

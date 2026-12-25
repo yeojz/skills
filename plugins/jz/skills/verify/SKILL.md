@@ -169,6 +169,7 @@ Every completion claim ends with this, filled from real runs:
 ## Verification
 
 Scope: <whole repo | pnpm --filter @scope/pkg>
+Commit: <full sha> <clean | with uncommitted changes>
 Commands read from: <package.json | Makefile>
 
 | Concern | Command | Exit | Result |
@@ -182,6 +183,15 @@ Commands read from: <package.json | Makefile>
 | behaviour | Drive step D3 of VERIFICATION.md | 0 | live-verified |
 ```
 
+- `Commit:` names the tree the runs used, read before the first one:
+
+  ```bash
+  git rev-parse HEAD; git status --porcelain -- ':!.verify-logs'
+  ```
+
+  `clean` only when the second command printed nothing. The block proves
+  that tree and no other: after a commit, an amend or a rebase, the claim
+  needs new runs.
 - One row per concern; none omitted. Results are `pass`, `fail`,
   `not covered` or `not run`; an inspection criterion is `met` or `not met`.
 - One row per criterion, before `behaviour`, run as the criterion names it.
@@ -220,4 +230,5 @@ Commands read from: <package.json | Makefile>
 | `live-verified` from a green suite | That's `unit-only` at most; drive the feature |
 | Leaving out a criterion that didn't run | Its row reads `not run` |
 | A narrowed run reported as the whole repo | Say the scope |
+| A block from an earlier commit offered for this one | Run again on the commit the claim is about |
 | A rebase called done on a clean status | Run the tests on the rebased tree |

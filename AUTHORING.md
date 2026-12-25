@@ -25,6 +25,13 @@ and the confirmations for remote writes come from the
 `confirm-remote-writes` guard. Anything that must hold on every
 run belongs in a hook, not in prose.
 
+`skills-deprecated/` and `hooks-deprecated/` at the repository root hold what
+was retired without being deleted. They sit outside `plugins/jz/`, so no
+install contains them and no session loads them. Nothing under `plugins/jz/`
+names one, and `validate.sh` fails if something does. To retire a skill or
+hook, move it there and take out what refers to it; each directory's README
+says how to run one again.
+
 Some text is repeated across files on purpose. An agent file is the whole
 prompt of its subagent, a template is the whole brief of the subagent it
 starts, and a skill can run where the rules never arrived: in a subagent, or
@@ -200,22 +207,16 @@ check that fails, then a test, with prose last.
 | No secret, token or credential reaches a remote | `scan-secrets-before-push` guard, PreToolUse, through betterleaks or gitleaks when installed |
 | Rules are read in every session | `load-house-rules.sh`, SessionStart |
 | Project instruction files are read at session start | `load-project-rules.sh`, SessionStart |
-| A flow continues from its folder after a compaction, not from the summary | `pre-compact.sh`, PreCompact, and `resume-after-compact.sh`, SessionStart `compact`, name the folder of each flow whose `flow.md` carries the compacting session's id; nothing makes a flow write that file, the flow skills state it |
 | Skills, rules, agents, templates and manifests are well formed | `validate.sh`, in CI |
 | A SKILL.md stays under 300 lines | `validate.sh`, in CI |
-| Open as draft, mark ready only after the gate is green, and back to draft while it is reworked | `pr` Ready section: ready is flipped only when a go-ahead or brief named it, `verify` passed on the pushed head and no check has failed; `pr` Back to draft and the `review` comments mode flip it back for rework; no hook yet |
-| A factory job moves only on evidence, and never by a session's word | `skills/factory/scripts/job`: the only writer of `job.json`, which refuses a stage move its header lines and head commit do not support |
-| A branch cannot edit the checks, the criteria or the spec it is judged by, or files outside its step's Owns | `skills/factory/scripts/gate`: reads the spec and `factory.json` from the base ref and fails a protected path edit or a file outside Owns |
-| The factory never merges into a default branch | `skills/factory/scripts/job merge` refuses a protected base; the `owner-only` guard denies a merge an agent types |
-| The factory scripts keep doing the above | `skills/factory/scripts/test-factory.sh`, run by `make test` |
-| A coordinated step moves only on evidence, and never by a session's word | `skills/coordinate/scripts/unit`: the only writer of `units.tsv` and `decisions.tsv`, which refuses a move the worker's report, the review file and the pull request do not support |
-| The unit script keeps doing the above | `skills/coordinate/scripts/test-coordinate.sh`, run by `make test` |
-| `handsfree` forms its own pick before reading a recommendation, and never answers a sign-off, a merge or a new dependency | nothing; the `handsfree` skill states it, and the decision log records every pick |
+| The reviewer is never the author, and a review or a passing check counts only for the commit it ran on | nothing in a hook; the `verify` block and the `review` report each name the commit, and the `pr` Ready section holds a PR in draft until both, and every CI check, pass on its head |
+| Nothing deprecated loads or is named by the plugin | `validate.sh`, in CI |
+| Open as draft, mark ready only after the gates hold, and back to draft while it is reworked | `pr` Ready section: ready is flipped only when a go-ahead or brief named it and the three gates hold on the pushed head; `pr` Back to draft and the `review` comments mode flip it back for rework; no hook yet |
 | Model tier matches the job | nothing; `models.md` describes it |
-| Done means a behaviour level, not only a green script | under `coordinate`, `skills/coordinate/scripts/unit` refuses a report whose `behaviour` row is below the brief's target; elsewhere nothing: the `behaviour` row in `verify` Step 7 names the level the runs support |
+| Done means a behaviour level, not only a green script | nothing; the `behaviour` row in `verify` Step 7 names the level the runs support |
 | A throwaway worktree is removed only after the last step that runs in it | `validate.sh`: a skill or template that names the directory variable after its `git worktree remove` fails |
 | A skill or template carries no `$ARGUMENTS` or `$<digits>` placeholder that Claude Code would fill with the skill's arguments | `validate.sh`: a SKILL.md or template with one fails, naming the line |
-| Every requirement has an acceptance criterion whose check proves it, seen failing before the build, and every criterion has a row in the verify block | nothing; `criteria` Step 3 asks for the check or sends the requirement back to `grill`, `criteria` Step 4 runs each check before sign-off, `implement` stops a step whose requirement has no criterion, `coordinate` Step 4 holds back a step whose requirement has no criterion and its `unit` script refuses a report with a missing row, `verify` Step 7 reads `not run` for a criterion without a run, and the review brief re-runs each command |
+| Every requirement has an acceptance criterion whose check proves it, seen failing before the build, and every criterion has a row in the verify block | nothing; `criteria` Step 3 asks for the check or sends the requirement back to `grill`, `criteria` Step 4 runs each check before sign-off, `implement` stops a step whose requirement has no criterion, `verify` Step 7 reads `not run` for a criterion without a run, and `review` re-runs each check |
 | Wait for the owner only at a lettered fork, a remote write that asks, or the owner's action; everything else proceeds and is reported | `confirm-remote-writes` guard for the remote writes; nothing for the rest, `decisions.md` states it |
 | Prose rules 7 and 8, no emoji or model name in commit or PR text | nothing in a hook; `validate.sh` for emoji in this repo's files |
 | Prose rules 1 to 6 and 9 to 14 | nothing; `prose.md` numbers them so a steer cites one, and `improve` turns a repeated steer into the next check |
@@ -236,18 +237,13 @@ Criteria section, one or more checks per requirement (`C1.1`), each a test,
 command, drive or inspection, run once to see it fail, then signed off by
 the owner. `implement` builds a step at a time against them, `verify`
 reports them, `pr` structures the PR body by requirement, and `review`
-re-runs them. `coordinate` drives the steps across sessions with the owner
-merging each pull request. `factory` drives the eligible steps unattended
-into `factory/<slug>` and leaves one final pull request to the owner.
-`handsfree` wraps any of these and answers the design questions in the
-owner's place, and `intake` uses it to turn a named bug or request into a
-spec for one approval. A skill that reads a spec reads its status line
+re-runs them from a session that did not write the change. No skill drives
+several steps across sessions: the session plans that itself, under
+`rules/`. A skill that reads a spec reads its status line
 first: work starts only once it says `criteria signed off`.
 
-A step also carries `Risk` and `Surfaces` lines, which route the factory's
-reviewers. The factory's state lives under `docs/plans/factory-<slug>/` and
-is written only by its `job` script; `handsfree` keeps its rounds and its
-decision log under `docs/plans/handsfree-<slug>/`. Neither is committed.
+A step also carries `Risk` and `Surfaces` lines, which tell `review` which
+personas to add.
 
 ### Verification recipes
 
@@ -286,17 +282,8 @@ workspace usually needs both a filter and a project, for example
 
 The git, PR, writing, code-style and working-style conventions live in
 `rules/` and nowhere else; read those files rather than a restatement here.
-Three facts no rule file carries:
+Two facts no rule file carries:
 
 - READMEs are succinct quickstarts. Link to the guide, do not paste
   implementations.
 - Plans live in `docs/plans/YYYY-MM-DD-HHMM-<slug>.md` and are not committed.
-- A flow's folder under `docs/plans/` holds one `flow.md`, written by the
-  session that owns the flow when the run starts, and again by a session that
-  picks the run up: `flow` (`coordinate`,
-  `factory`, `handsfree` or `intake`), `state` (`running` or `done`) and
-  `session`, one `key: value` line each. It marks the folder and carries no
-  instruction: the compaction hooks print the flow's name and the folder's
-  path, never text from the file, and only when `session` is the id of the
-  session that is compacting. Where the run stands belongs in the flow's
-  ledgers, and how to pick it up in the Resume paragraph of its skill.

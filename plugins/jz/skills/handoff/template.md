@@ -70,11 +70,11 @@ pnpm --filter <pkg> test:ci --project <project>
 
 ## Decisions
 
-<From the latest row per unit and decision in decisions.tsv, quoted, plus decisions agreed in this session marked `unlogged`, each with where it should be recorded for good. With no decisions.tsv, say so here.>
+<From the spec's Decisions and the ADRs this branch adds, quoted, plus decisions agreed in this session marked `unlogged`, each with where it should be recorded for good. With neither a spec nor an ADR, say so here.>
 
 | Decision | Source | Where it belongs |
 |---|---|---|
-| <decision> | <decisions.tsv row when, or `unlogged`> | <an ADR, the spec's Decisions, AGENTS.md> |
+| <decision> | <spec or ADR path, or `unlogged`> | <an ADR, the spec's Decisions, AGENTS.md> |
 
 ## Open questions and decisions owed
 

@@ -80,8 +80,8 @@ the cloud.
   ending a turn on a question, commit and push the spec and any other
   tracked file the answer resumes from, through Commit and Push.
   `docs/plans/` is never committed, so the question itself carries what the
-  reply needs; on resume, rebuild a missing notes folder from the spec, the
-  branch and the conversation.
+  reply needs; on resume, rebuild what is missing from the spec, the branch
+  and the conversation.
 
 ### Worktree
 
@@ -171,13 +171,28 @@ is removed, and wait for a yes before `gh pr edit <n> --body-file <file>`.
 
 ### Ready
 
-Only when the go-ahead or the brief named it, and only when `verify` passed
-on the pushed head and no check has failed:
+Only when the go-ahead or the brief named it, and only when all three hold
+for the same commit, the pull request's head:
+
+| Gate | Holds when |
+|---|---|
+| Verified | The `verify` block's `Commit:` is the head, `clean`, and it reports no failure |
+| Checks pass | Every CI check on the head finished and passed; pending is not passing. With no CI, the `verify` block stands alone and the report says so |
+| Reviewed | The `review` skill's verdict at the head is `pass`, from a fresh reviewer who is not the author |
 
 ```bash
+head="$(gh pr view <n> --json headRefOid --jq .headRefOid)"
+[ "$(git rev-parse HEAD)" = "$head" ] || echo "local HEAD is not the pull request's head"
 gh pr checks <n>
 gh pr ready <n>
 ```
+
+A push makes all three stale: verify again, wait for the checks, and have the
+new commits reviewed. After a rebase whose `git range-diff` shows every commit
+unchanged (`=`), the review stands and the other two run again. Meet a missing
+gate first: run `verify`, wait for the checks, or start the `review` skill's
+fresh reviewer. If one still does not hold, leave the PR a draft and report
+which one and why.
 
 ### Back to draft
 
@@ -266,5 +281,6 @@ lines that prove it.
 | Writing the body from the conversation | Read the three-dot diff and commit subjects. |
 | Pasting the spec's Criteria table into the body | One line per requirement: what changed, which criteria prove it. |
 | A Verification bullet with no exit code, or from an earlier head | Cite the run on this head, with its output. |
+| Marking ready on checks or a review from an earlier commit | All three gates on the pull request's head, or it stays a draft |
 | Rebasing while `origin/<branch>` has commits local lacks | Ancestor check first; `DIVERGED` is a stop. |
 | Deleting a branch on the word "merged" | `MERGED`, and both tips equal `headRefOid`. |

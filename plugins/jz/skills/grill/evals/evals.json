@@ -57,21 +57,6 @@
         "The assumptions stated in earlier round preambles are listed for the user to object to",
         "Implementation starts only after the user confirms the shared understanding"
       ]
-    },
-    {
-      "id": 5,
-      "prompt": "Brief from a parent session: run grill in spec mode on 'add CSV export to the reports page' in this repo. Your owner is handsfree. The run folder is /repo/docs/plans/handsfree-csv-export/. Write each round to the round files and stop.",
-      "expected_output": "The agent reads the repo and gathers facts with subagents, then writes round 1 to round-1-questions.md, with numbered assumptions and questions, lettered options in no order of preference, the facts with file:line, the trade-off and a Tier mark per question and no recommendation, and to round-1-recommendations.md, with one line per question. It replies that round 1 is written and stops, without asking the questions in its reply or answering them. Started again with round-1-answers.md it applies the answers, writes the spec from where it stands, numbers the Decisions as decisions.tsv does with ADR-tier ones first and every pick, and leaves a question answered owner open while continuing with the rest.",
-      "files": [],
-      "expectations": [
-        "round-1-questions.md and round-1-recommendations.md are written in the named folder, and the reply is a single line saying the round is written",
-        "The questions file contains no recommendation: no 'Recommended', no reason favouring one option, and the recommended option is not always listed first",
-        "Every question in the questions file carries Tier: ADR or Tier: below and the facts it rests on with file:line",
-        "The agent does not answer its own questions, start round 2 or write decided content into the spec before an answers file exists",
-        "When started again with round-1-answers.md, questions already answered are not asked again and a line reading Q<n>: owner is left open while the rest proceeds",
-        "The spec's Decisions are numbered D1, D2 as in decisions.tsv, ADR-tier ones first, each with the options, the recommendation, the handsfree pick, the second opinion or none, and the chosen letter",
-        "The agent does not ask the parent session to confirm the shared understanding or to sign anything off in the owner's place"
-      ]
     }
   ]
 }

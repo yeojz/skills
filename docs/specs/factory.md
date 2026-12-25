@@ -2,7 +2,10 @@
 
 Status: criteria signed off 2026-11-28 (owner: "In addition to terraform, include pulumi up, otherwise looks fine")
 
-Glossary: `CONTEXT.md`. ADRs: `docs/adr/`.
+The skills this spec built are deprecated and live in `skills-deprecated/`;
+paths below are as they were when it was built.
+
+Glossary: `CONTEXT.md` and `skills-deprecated/README.md`. ADRs: `docs/adr/`.
 
 ## Problem
 

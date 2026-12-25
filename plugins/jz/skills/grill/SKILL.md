@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Use when a plan, design or decision has to be interviewed until nothing is left assumed, before any code is written, or when a new scope needs a spec, glossary and ADRs written as the decisions land. Triggers on requests like "grill me", "stress-test my thinking", "challenge this design", "kick off the project", "write a spec", "with docs", or when a coordinating session starts a scope that has no spec yet.
+description: Use when a plan, design or decision has to be interviewed until nothing is left assumed, before any code is written, or when a new scope needs a spec, glossary and ADRs written as the decisions land. Triggers on requests like "grill me", "stress-test my thinking", "challenge this design", "kick off the project", "write a spec", "with docs", or when a new scope has no spec yet.
 ---
 
 # grill
@@ -22,7 +22,7 @@ Adapted from the `grilling` and `domain-modeling` skills in
 | Mode | Trigger | Writes |
 |---|---|---|
 | decision | "grill me", "stress-test this", "challenge this design" | Nothing. The settled tree is in the reply |
-| spec | "kick off", "write a spec", "with docs", a coordinating session opening a scope | `docs/specs/<slug>.md`, `CONTEXT.md`, `docs/adr/NNNN-<slug>.md`, a `## Standing orders` section in `AGENTS.md` |
+| spec | "kick off", "write a spec", "with docs" | `docs/specs/<slug>.md`, `CONTEXT.md`, `docs/adr/NNNN-<slug>.md`, a `## Standing orders` section in `AGENTS.md` |
 
 Decision mode is the default.
 
@@ -150,39 +150,6 @@ Spec mode ends with:
 
 Committing the files is the `pr` skill's job, on the owner's word.
 
-### When the owner is handsfree
-
-A brief that says the owner is `handsfree` names a run folder. Everything
-above holds, with these differences:
-
-- Write each round to two files in that folder instead of the reply, then
-  stop and reply "round <N> written". `round-<N>-questions.md` holds the
-  assumptions, the numbered questions, their lettered options in no order
-  of preference, the facts each one rests on with `file:line`, the
-  trade-off and the `Tier:` mark. It holds no recommendation and no hint of
-  one. `round-<N>-recommendations.md` starts with a `Model family:` line, your
-  model's family without the version, such as Opus, or Codex for an OpenAI
-  model when you are unsure, then holds one line per question: the letter
-  and one sentence.
-- Started again with `round-<N>-answers.md`, apply it and continue from the
-  spec written so far; never ask a settled question again. `Q4: B` is the
-  answer. `Q4: owner` is still open: go on with what doesn't depend on it.
-  `A1: object` turns that assumption into a question in the next round. A
-  line such as `D3: B` overturns that decision: rewrite the requirements,
-  steps and ADR it affects, and name the changed requirements in the reply.
-- Number the spec's Decisions as the folder's `decisions.tsv` numbers them,
-  ADR-tier ones first, each with the options, every pick and the chosen one:
-
-```markdown
-- **D3, ADR tier.** Where the session lives. A cookie only, B the Store, C both. Recommendation B, handsfree B, second opinion B. Chosen: B. ADR-0002.
-- **D1.** Name of the claims helper. A `readClaims`, B `parseClaims`. Recommendation B, handsfree A, second opinion A. Chosen: A.
-```
-
-- An ADR from one of these decisions takes the family sign-off and the
-  Opinions line of `template-adr.md`. The frontier being empty ends the run with the Step 6
-  hand-back; the confirmation in Step 5 is the owner's and is not asked of
-  the brief's sender.
-
 ## Common Mistakes
 
 | Mistake | Fix |
@@ -197,4 +164,3 @@ above holds, with these differences:
 | A step that only builds one layer | Slice vertically, so the step can be checked on its own |
 | Acting before the owner confirms | Say the frontier is empty, list the assumptions, wait |
 | A step with no Risk or Surfaces line, or one filled in without asking | Ask both in the round that settles the step |
-| A recommendation, or the favoured option listed first, in a handsfree questions file | Recommendations go in their own file only |

@@ -39,6 +39,17 @@ tool the `pr` skill's Cloud session section maps it to. With
 no clear scope, a dirty tree means the working tree, a clean one the branch.
 Say which was used.
 
+**The reviewer is never the author.** When this session wrote any of the
+change, start a fresh subagent or session to review it: give it the scope,
+the head sha, the spec or brief and these rules, and none of the author's
+reasoning. A fork of the author carries that reasoning, so it does not count.
+It works in a worktree detached at the head (Guard deletion, below). When no
+fresh reviewer can be started, report the result as a self-check, which does
+not pass the `pr` skill's Ready gate.
+
+**A verdict covers one commit.** Name the full head sha it was read at. New
+commits need a second check, by a reviewer who wrote none of them.
+
 **Read past the diff.** Read each changed file whole, the callers of each
 changed signature, and the sibling that does the same job. Read `AGENTS.md`,
 `CLAUDE.md`, the spec and the ADRs first: a finding that contradicts a
@@ -70,7 +81,10 @@ Walk every lens. Four always report a line, clean or not:
 | Security | secrets logged, non-constant-time comparison, a shell command from external input, path traversal, a rejection with no negative test |
 
 Fan the lenses out to subagents when the diff spans many files; give each
-the same scope and these rules.
+the same scope and these rules. Add personas by the spec step's lines, or by
+your own reading of the diff when there is no step: `jz:security-engineer`
+when Surfaces include `security`, `jz:test-engineer` when Risk is medium or
+high.
 
 **Guard deletion.** List the new `if` branches that reject (throw, return
 early, answer 4xx) from the chosen diff. Sample security boundaries,
@@ -112,7 +126,9 @@ Report in the session, finding ids `F1`, `F2` (so they never collide with a spec
 ```markdown
 ## Review: <branch or PR>, <n> files, +<add>/-<del>
 
-Scope: `git diff "origin/$base...HEAD"` at <sha>
+Scope: `git diff "origin/$base...HEAD"` at <full sha>
+Reviewer: <fresh subagent | fresh session | self-check>
+Verdict: <pass | changes needed>
 
 | ID | Severity | Location | Finding |
 |----|----------|----------|---------|
@@ -127,6 +143,8 @@ Evidence: <quoted lines>. Why it matters: <the consequence here>. Fix: <what, an
 - Guard deletion: <n> guards, <k> sampled at <sha> with `<command>`, <s> survived, unsampled: <guard, reason>
 - Criteria: <n> run at <sha>, <p> pass, <f> fail or missing
 ```
+
+The verdict is `pass` only with no open Critical or High finding.
 
 **Second check.** Re-run the scope, mark each earlier finding fixed, not
 fixed or no longer applicable with a line, and review the new hunks fresh.
@@ -236,6 +254,7 @@ No table, no ids, no personas. Keep the three-dot diff, read past it, and a
 | Mistake | Fix |
 |---|---|
 | A two-dot diff, or no fetch first | Fetch, then three dots |
+| Reviewing a change this session wrote | Start a fresh reviewer; a self-check does not pass the Ready gate |
 | A finding with no line | Cite it or drop it |
 | What a library or spec does, from memory | Read the source; quote the spec |
 | No Design, Maintainability, Guard deletion or Criteria line | They always report, clean or not |

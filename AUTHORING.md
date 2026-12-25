@@ -234,8 +234,9 @@ asking about them each time.
 `grill` writes a spec in `docs/specs/<slug>.md`: requirements (observable
 outcomes, `R1`, `R2`), decisions, and vertical-slice steps. `criteria` adds a
 Criteria section, one or more checks per requirement (`C1.1`), each a test,
-command, drive or inspection, run once to see it fail, then signed off by
-the owner. `implement` builds a step at a time against them, `verify`
+command, drive or inspection, run once to see it fail; `grill` runs
+straight into it, and the owner signs off both at once. `implement` builds a
+step at a time against them and commits each without pausing, `verify`
 reports them, `pr` structures the PR body by requirement, and `review`
 re-runs them from a session that did not write the change. No skill drives
 several steps across sessions: the session plans that itself, under

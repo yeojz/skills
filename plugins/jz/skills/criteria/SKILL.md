@@ -77,6 +77,8 @@ pnpm test -- -t "tampered cookie"; echo "exit=$?"
 ### Step 5: Sign-off
 
 Show the table and the seam per requirement, and wait for the owner's yes.
+When `grill` started this, its Step 6 shows them with the design, and one yes
+covers both.
 In a cloud session, commit and push the spec first, as the `pr` skill's
 Cloud session section says under Waiting on the owner.
 On a yes, set the spec's status line to `criteria signed off <YYYY-MM-DD>`.

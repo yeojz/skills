@@ -45,7 +45,8 @@ the head sha, the spec or brief and these rules, and none of the author's
 reasoning. A fork of the author carries that reasoning, so it does not count.
 It works in a worktree detached at the head (Guard deletion, below). For
 uncommitted changes, which that worktree lacks, it reads the author's
-checkout while the author edits nothing; the report says `uncommitted` in
+checkout while the author edits nothing, and samples guards in a scratch
+copy, never there; the report says `uncommitted` in
 place of the sha and does not pass the Ready gate. When no
 fresh reviewer can be started, report the result as a self-check, which does
 not pass the `pr` skill's Ready gate.
@@ -88,7 +89,9 @@ the same scope and these rules. The session that starts the reviewer also
 starts the personas, in the same batch, by the spec step's lines, or by
 its own reading of the diff when there is no step: `jz:security-engineer`
 when Surfaces include `security`, `jz:test-engineer` when Risk is medium or
-high. Their findings count toward the verdict. Without subagents, the reviewer
+high. An open Critical or High from any persona
+makes the verdict `changes needed`, and only a fresh reviewer may dismiss it,
+never the author. Without subagents, the reviewer
 works through the persona files itself.
 
 **Guard deletion.** List the new `if` branches that reject (throw, return

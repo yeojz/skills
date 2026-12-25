@@ -186,7 +186,7 @@ Commands read from: <package.json | Makefile>
 - `Commit:` names the tree the runs used, read before the first one:
 
   ```bash
-  git rev-parse HEAD; git status --porcelain -- ':!.verify-logs'
+  git rev-parse HEAD; git status --porcelain -- ':(top,exclude).verify-logs'
   ```
 
   `clean` only when the second command printed nothing. The block proves

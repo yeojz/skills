@@ -47,7 +47,8 @@ the cloud.
 
 - **Worktree**: skip it. Work on the branch the session was assigned, in the
   primary working directory; never create a worktree, rename the branch or
-  switch to another. On the default branch, stop and say so.
+  switch to another. A detached scratch worktree under `mktemp -d` that a
+  skill's own step makes and removes is fine. On the default branch, stop and say so.
 - **`gh`** is not there. Use the GitHub MCP tool the session lists for the
   same call; for a public repository with no such tool, `WebFetch` the
   `api.github.com` URL that `gh api` would call. Never report "no PR" or
@@ -59,7 +60,7 @@ the cloud.
   | `gh pr view <n>`, `gh pr diff <n>` | `pull_request_read`, method `get` or `get_diff` |
   | `gh pr create --draft` | `create_pull_request` with `draft: true` |
   | `gh pr edit <n> --body-file` | `update_pull_request` with `body` |
-  | `gh pr checks <n>`, `gh run view --log-failed` | `pull_request_read` method `get_status`, then `get_job_logs` with `failed_only` |
+  | `gh pr checks <n>`, `gh run view --log-failed` | `pull_request_read` methods `get_check_runs` and `get_status`, both, then `get_job_logs` with `failed_only` |
   | `gh run rerun <id> --failed` | `rerun_failed_jobs` |
   | `gh pr ready <n>` | `update_pull_request` with `draft: false` |
   | `gh pr ready <n> --undo` | `update_pull_request` with `draft: true` |
@@ -101,7 +102,7 @@ creating the worktree.
 ### Commit
 
 1. Run the `verify` skill. Do not commit on top of a failing check; fix the
-   cause. Keep its report for the PR body.
+   cause. This run gates the commit only.
 2. Stage the files this task changed, by name:
 
    ```bash
@@ -153,7 +154,7 @@ subject, because the PR squash-merges into it.
   Criteria table.
 - **Sections**: Summary, Trade-offs, Follow-ups and Verification, plus
   Requirements and Decisions when there is a spec.
-- **Verification**: one bullet per command that ran on this head, with its
+- **Verification**: run `verify` again on the pushed head, then one bullet per command that ran on this head, with its
   exit code and the result line copied from the output. A run from before
   the last commit, from memory, or from CI is not a bullet.
 - **A deliberate compromise in the diff** (an ignored advisory, a pinned
@@ -177,19 +178,24 @@ for the same commit, the pull request's head:
 | Gate | Holds when |
 |---|---|
 | Verified | The `verify` block's `Commit:` is the head, `clean`, and it reports no failure |
-| Checks pass | Every CI check on the head finished and passed; pending is not passing. With no CI, the `verify` block stands alone and the report says so |
+| Checks pass | Every CI check on the head finished and passed; pending is not passing. Only when the head has neither check runs nor commit statuses does the `verify` block stand alone, and the report says so |
 | Reviewed | The `review` skill's verdict at the head is `pass`, from a fresh reviewer who is not the author |
 
 ```bash
 head="$(gh pr view <n> --json headRefOid --jq .headRefOid)"
-[ "$(git rev-parse HEAD)" = "$head" ] || echo "local HEAD is not the pull request's head"
-gh pr checks <n>
+[ "$(git rev-parse HEAD)" = "$head" ] && echo "at the head" || echo "STOP: local HEAD is not the pull request's head"
+gh pr checks <n>; echo "exit=$?"
+```
+
+Read that output first. Only then, with all three gates holding:
+
+```bash
 gh pr ready <n>
 ```
 
 A push makes all three stale: verify again, wait for the checks, and have the
-new commits reviewed. After a rebase whose `git range-diff` shows every commit
-unchanged (`=`), the review stands and the other two run again. Meet a missing
+new commits reviewed. After a rebase, the reviewer's second check can be the
+`git range-diff` alone when it shows every commit unchanged (`=`). Meet a missing
 gate first: run `verify`, wait for the checks, or start the `review` skill's
 fresh reviewer. If one still does not hold, leave the PR a draft and report
 which one and why.

@@ -267,7 +267,12 @@ printf '\nDeprecated\n'
 for dir in skills-deprecated/*/; do
   name="$(basename "$dir")"
   [ -e "$PLUGIN/skills/$name" ] && bad "$name: deprecated, and still under $PLUGIN/skills"
-  hits="$(grep -rnE "\`$name\`|jz:$name|skills/$name/|$name (session|skill|run)\b" "$PLUGIN" --include='*.md' --include='*.json' --include='*.sh' --include='*.py')"
+  # "coordinate" and "factory" are ordinary words, so only a mention of the
+  # skill counts: quoted, as a command or path, or followed by its kind.
+  end='([^[:alnum:]_-]|$)'
+  pattern="\`$name\`|jz:$name|(^|[[:space:](\`\"])/$name$end|skills/$name$end|$name (session|skill|run|flow)$end"
+  [ "$name" = handsfree ] && pattern=handsfree
+  hits="$(grep -rnE "$pattern" "$PLUGIN" --include='*.md' --include='*.json' --include='*.sh' --include='*.py')"
   [ -z "$hits" ] || bad "$name: deprecated, and still named in the plugin:
 $hits"
   note "skill $name"

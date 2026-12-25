@@ -28,8 +28,15 @@ for name in coordinate factory; do ln -s "$PWD/skills-deprecated/$name" ~/.claud
 It loads as `/coordinate`, without the `jz:` prefix. `handsfree` starts
 `grill` and `criteria` with [asking-skills.md](handsfree/asking-skills.md),
 which holds the sections those two used to carry, and `intake` needs
-`handsfree`. Two links to live skills are gone: `handoff` no longer reads a
-run's `decisions.tsv`, and `improve` no longer reads a run's `lessons.md`. The
+`handsfree`. These links to live files are gone:
+
+- `handoff` no longer reads a run's `decisions.tsv`, and `improve` no longer
+  reads a run's `lessons.md`.
+- The Opinions line of `template-adr.md` has `session` and `reviewer` entries,
+  not `coordinator` and `worker`.
+- `rules/models.md` has no "coordinating tier"; it is strong.
+
+The
 `flow.md` markers they write are read only by the hooks in
 [hooks-deprecated/](../hooks-deprecated/README.md).
 

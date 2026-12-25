@@ -141,7 +141,7 @@ plugins/jz/                       the agent-agnostic plugin
   skills/      loaded on demand when a request matches the description;
                a skill that fills in a template carries it as template.md
   rules/       always on, injected at session start by a hook
-  agents/      four read-only review personas the review skill's audit mode fans out to
+  agents/      four read-only review personas the review skill fans out to
   hooks/       the hook scripts and the hooks.json that wires them up
 skills-deprecated/                retired skills, in no install
 hooks-deprecated/                 retired hooks, in no install
@@ -172,7 +172,7 @@ itself, and each step still passes the gates.
 | Gate | Holds when | Skill |
 |---|---|---|
 | Before building | The spec's criteria are signed off by the owner, each seen to fail | `criteria`, `implement` |
-| Before a done claim or a commit | The repo's own scripts and every criterion ran, with their output, on a named commit | `verify` |
+| Before a commit or a done claim | The repo's own scripts and every criterion ran, with their output; the block names the commit and whether the tree was clean | `verify` |
 | Before a PR is ready | `verify`, every CI check, and a review by a fresh reviewer who is not the author all pass on the PR's exact head commit | `pr`, `review` |
 | Before the merge | The owner merges on GitHub | `owner-only` guard |
 

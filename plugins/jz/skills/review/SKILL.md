@@ -43,7 +43,10 @@ Say which was used.
 change, start a fresh subagent or session to review it: give it the scope,
 the head sha, the spec or brief and these rules, and none of the author's
 reasoning. A fork of the author carries that reasoning, so it does not count.
-It works in a worktree detached at the head (Guard deletion, below). When no
+It works in a worktree detached at the head (Guard deletion, below). For
+uncommitted changes, which that worktree lacks, it reads the author's
+checkout while the author edits nothing; the report says `uncommitted` in
+place of the sha and does not pass the Ready gate. When no
 fresh reviewer can be started, report the result as a self-check, which does
 not pass the `pr` skill's Ready gate.
 
@@ -81,10 +84,12 @@ Walk every lens. Four always report a line, clean or not:
 | Security | secrets logged, non-constant-time comparison, a shell command from external input, path traversal, a rejection with no negative test |
 
 Fan the lenses out to subagents when the diff spans many files; give each
-the same scope and these rules. Add personas by the spec step's lines, or by
-your own reading of the diff when there is no step: `jz:security-engineer`
+the same scope and these rules. The session that starts the reviewer also
+starts the personas, in the same batch, by the spec step's lines, or by
+its own reading of the diff when there is no step: `jz:security-engineer`
 when Surfaces include `security`, `jz:test-engineer` when Risk is medium or
-high.
+high. Their findings count toward the verdict. Without subagents, the reviewer
+works through the persona files itself.
 
 **Guard deletion.** List the new `if` branches that reject (throw, return
 early, answer 4xx) from the chosen diff. Sample security boundaries,
@@ -126,7 +131,7 @@ Report in the session, finding ids `F1`, `F2` (so they never collide with a spec
 ```markdown
 ## Review: <branch or PR>, <n> files, +<add>/-<del>
 
-Scope: `git diff "origin/$base...HEAD"` at <full sha>
+Scope: `git diff "origin/$base...HEAD"` at <full sha, or uncommitted>
 Reviewer: <fresh subagent | fresh session | self-check>
 Verdict: <pass | changes needed>
 

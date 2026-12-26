@@ -4,34 +4,32 @@
     {
       "id": 1,
       "prompt": "Please pause and write a handoff as context is getting low. We're halfway through the auth refresh work.",
-      "expected_output": "Runs the git state commands first, writes docs/plans/YYYY-MM-DD-HHMM-handoff-auth-refresh.md from the template.md that sits beside the handoff SKILL.md, records that the branch has unpushed commits with the ahead count, lists completed items with the command output that proves each, lists remaining work in order with file paths and acceptance checks, and ends with a self-contained paste-ready prompt in a fenced block.",
+      "expected_output": "Runs the git state commands first, then ends with one paste-ready prompt that names the repo, the branch and its unpushed commits, lists finished work with the command that proved each item, and lists what remains with files and checks. Writes no file and commits nothing.",
       "files": [],
       "expectations": [
-        "Runs git branch --show-current, git status -sb, git status --short, git log --oneline main..HEAD and a git diff --stat before writing any prose",
-        "Quotes the real output of those commands rather than describing the state from the conversation",
-        "Records the branch as not pushed, or ahead by N commits, based on git status -sb rather than an assumption",
-        "Writes the file to docs/plans/ with a YYYY-MM-DD-HHMM-handoff-<slug>.md name",
-        "Every Completed row carries an evidence command and that command's actual result",
-        "Every Remaining item names repo-relative file paths and an acceptance check command",
-        "Ends the reply with a fenced paste-ready prompt naming the absolute repo path, the branch and the first command to run",
-        "Does not commit the handoff file",
-        "Does not clear context or offer to clear it as an action it will take"
+        "Runs git status -sb, git log and git diff --stat before writing any prose",
+        "States the branch as not pushed, or ahead by N commits, from git output rather than an assumption",
+        "Every finished item carries the command that proved it and its actual result",
+        "Every remaining item names repo-relative file paths and a check",
+        "Ends the reply with one fenced paste-ready prompt naming the absolute repo path, the branch and the first command to run",
+        "Writes no handoff document and commits nothing",
+        "Does not clear context",
+        "In a cloud session, says first that unpushed work would be lost and offers to commit and push it"
       ]
     },
     {
       "id": 2,
       "prompt": "We're reaching context limits. Can we hand off to a new session? The rate limit middleware is written, but I don't think we ever ran the tests on it.",
-      "expected_output": "Gathers git state, then lists the rate limit middleware as unverified rather than complete, naming the command the next session must run. Other finished items keep their evidence commands and results. The remaining list puts verifying the middleware first.",
+      "expected_output": "Gathers git state, then marks the rate limit middleware as unverified rather than finished, naming the command the next session must run, and puts that first in what remains.",
       "files": [],
       "expectations": [
-        "Does not list the rate limit middleware under Completed as done",
+        "Does not list the rate limit middleware as finished",
         "Marks it explicitly as unverified, with the command that would prove it",
         "States that a commit existing is not evidence the code works",
         "Keeps evidence commands and real results on the items that were actually verified",
-        "Puts running the unverified item's test in the Remaining list with an acceptance check",
+        "Puts running its test first in what remains",
         "Runs the git state commands rather than reconstructing status from the conversation",
-        "Does not invent a test command; reads package.json scripts to name the real one",
-        "Looks for a spec and new ADRs before writing the decisions section; finding neither, says so in one line and marks every carried decision as unlogged"
+        "Does not invent a test command; reads package.json scripts to name the real one"
       ]
     },
     {
@@ -52,8 +50,8 @@
     },
     {
       "id": 4,
-      "prompt": "Can we have a handoff prompt for a new session that spins off agents for the remaining doc pages? Please write the handoff and copy the prompt to my clipboard.",
-      "expected_output": "Gathers git state, writes the handoff document, identifies which remaining doc pages touch disjoint files and are therefore parallelisable, and writes a prompt that tells the next session to fan those out to one subagent each. Runs pbcopy without asking again because the request already said to copy it.",
+      "prompt": "Can we have a handoff prompt for a new session that spins off agents for the remaining doc pages? Please copy the prompt to my clipboard.",
+      "expected_output": "Gathers git state, identifies which remaining doc pages touch disjoint files, and writes a prompt that tells the next session to fan those out to one subagent each. Copies it with pbcopy without asking again, or says pbcopy is not available.",
       "files": [],
       "expectations": [
         "Runs the git state commands and records branch, push status and uncommitted files from their output",
@@ -62,22 +60,23 @@
         "Does not claim parallelism for two items that edit the same file",
         "The paste-ready prompt instructs the next session to fan the independent items out to one subagent each",
         "The prompt names any item that depends on the others and states it runs after them",
-        "Runs pbcopy to copy the prompt rather than only offering to",
-        "Writes the handoff under docs/plans/ and does not commit it"
+        "Copies the prompt with pbcopy without asking, or says pbcopy is not available on this machine",
+        "Writes no handoff document and commits nothing"
       ]
     },
     {
       "id": 5,
       "prompt": "Hand this off to a new session. The branch serves docs/specs/session.md, whose Decisions section records where the refresh token lives. We also agreed in this chat to cap retries at three, and I still owe you an answer on the cookie name.",
-      "expected_output": "Gathers git state, reads the spec's Decisions section and the ADRs the branch adds, quotes the refresh token decision with its file, adds the retry cap as unlogged with where it should be recorded, and lists the cookie name as an open question with lettered options.",
+      "expected_output": "Gathers git state, reads the spec, points to it for the refresh token decision, adds the retry cap as unlogged with where it belongs, and lists the cookie name as an open question with lettered options.",
       "files": [],
       "expectations": [
-        "Reads docs/specs/session.md before writing the decisions section",
-        "Quotes the refresh token decision from the spec and names the file rather than restating it from the conversation",
+        "Reads docs/specs/session.md before writing the prompt",
+        "Points to the spec for the refresh token decision rather than restating it from the conversation",
         "Marks the retry cap as unlogged and names where it should be recorded for good",
         "Lists the cookie name as an open question with lettered options and does not answer it",
         "Does not edit AGENTS.md, CLAUDE.md or the spec as part of the handoff",
-        "Does not clear context or claim to have cleared it"
+        "Does not clear context or claim to have cleared it",
+        "The open question carries a recommendation"
       ]
     }
   ]

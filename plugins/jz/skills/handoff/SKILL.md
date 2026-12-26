@@ -7,116 +7,58 @@ description: Use when a session is running out of context and the work has to co
 
 ## Overview
 
-Captures an in-flight session as a handoff document under `docs/plans/` and
-a short paste-ready prompt for a fresh session. Every fact comes from git
-and files on disk, never from recollection, because the point is to survive
-losing the conversation.
-
-In Claude Code, an auto-compaction continues the work in the same session,
-so a context limit alone is no reason to hand off there. This skill moves
-work to a new session or to a person.
-
-| Request | Produce |
-|---|---|
-| "write a handoff", "hand off to a new session", "context is low" | The document, then the prompt |
-| "write me a prompt to continue", "a handover prompt to copy" | The prompt only, plus where the detail lives |
-| "a quick 2-3 instruction summary" | The prompt only, three instructions at most |
-
-Even for a prompt only, gather the state first: it must name a real branch
-and a real first command.
+Ends with one paste-ready prompt that lets a session with no memory of this
+one continue the work. It points at what is already in files and carries only
+what is not. An auto-compaction continues the work in the same session, so a
+context limit alone is no reason to hand off.
 
 ## Workflow
 
-### Step 1: Gather state from git
+### Step 1: Read the state, never recall it
 
 ```bash
 base="$(git ls-remote --symref origin HEAD | sed -n 's|^ref: refs/heads/\([^[:space:]]*\)[[:space:]]*HEAD$|\1|p')"
-git branch --show-current; git status -sb; git status --short
-git log --oneline "origin/$base..HEAD"
-git diff --stat @{upstream} 2>/dev/null || git diff --stat "origin/$base...HEAD"
-git rev-list --left-right --count @{upstream}...HEAD 2>/dev/null
-gh pr view --json number,url,state,isDraft 2>/dev/null
+git status -sb; git log --oneline "origin/$base..HEAD"; git diff --stat
+gh pr view --json number,url,isDraft
 ```
 
-Record the answers verbatim. No upstream means not pushed. When `gh` prints
-nothing because it is missing or fails, look the PR up with the GitHub MCP
-tool the `pr` skill's Cloud session section names; if that fails too, record
-`PR: not checked`, never "no PR". On the default branch, say so plainly:
-the next session must branch first.
+No upstream means not pushed. In a cloud session look the PR up as the `pr`
+skill's Cloud session section says; a failed lookup is `PR: not checked`,
+never "no PR". Read the spec, its Decisions and any ADR the branch adds.
+Uncommitted or unpushed work is lost with a cloud session: say so first and
+offer to commit and push it through the `pr` skill. Until it is pushed, the
+prompt carries the work itself when it is under about 50 lines:
+`git diff "$(git merge-base "origin/$base" HEAD)"` and each untracked file
+`git status` lists. Over that, list the paths and say they are lost unless
+pushed.
 
-### Step 2: Fill the template
+### Step 2: Write the prompt
 
-Fill `template.md` from this skill's folder into
-`docs/plans/$(date +%Y-%m-%d-%H%M)-handoff-<slug>.md`, without adding or
-removing sections.
+One fenced block, last in the reply, holding:
 
-**Completed**: each row is the item, the command that proves it, and that
-command's real result from this session. A commit proves code was written,
-not that it works. Something never run goes under Remaining, or stays here
-marked `unverified` with the command to run. When the work serves a spec,
-cite its criteria by id and status.
-
-**Remaining**, in order, each with: what to do in one sentence, the files,
-the decision already made, and the check that means done (a spec
-criterion's check when there is one). Mark which items can run in parallel,
-and only when their files don't overlap.
-
-**Decisions.** Read them from disk, the spec's Decisions section and the
-ADRs the branch adds, and quote each line with its file. Add decisions
-agreed in this session that exist nowhere on disk, marked `unlogged`, each
-with where it should be recorded for good (an ADR, the spec's Decisions,
-`AGENTS.md`). With neither a spec nor an ADR, say so and mark every row
-`unlogged`. Never edit `AGENTS.md` or `CLAUDE.md` here: name the line and let
-the owner decide.
-
-**Open questions**: only those the owner still owes, as lettered options
-with a recommendation and what each blocks; or "None". Never answer them.
-
-### Step 3: Write the prompt
-
-A fenced block, last in the reply, that works for someone with no memory of
-this session:
-
-- the absolute repo path, and the branch and its base
-- the handoff file to read first
+- the absolute repo path, the branch, its base, and whether it is pushed
+- the files to read first: the spec, ADRs, the PR
+- what is finished, each with the command that proved it and its result.
+  Anything not proven in this session is `unverified`, with the command to
+  run: a commit is not proof
+- what remains, in order, each with its files and the check that means done;
+  items that share no file, and where neither needs the other's output, may run
+  in parallel, one subagent each; name which item waits for which
+- decisions agreed in this session that no file holds, marked `unlogged`,
+  each with where it belongs
+- questions the owner still owes, as lettered options with a
+  recommendation; never answer them
 - the first command to run
-- branch before editing; never edit the default branch
-- how to split parallel items, when there are some, and which item waits for which
 
-Never "the plan we discussed" or "continue where we left off": name the
-file.
-
-```text
-Resume in <absolute repo path> on branch feat/auth-refresh-tokens.
-Read docs/plans/2026-09-10-2231-handoff-auth-refresh-tokens.md first; it has the
-state, the remaining work in order, and the check for each item.
-Start with pnpm --filter auth test to confirm the baseline, then do Remaining 1.
-Paste output before claiming anything passes.
-```
-
-On macOS, offer to copy it (`printf '%s' "<prompt>" | pbcopy`), and do it
-without asking if the request said so. Elsewhere, say `pbcopy` isn't there.
-
-### Step 4: Stop
-
-Clearing context is the owner's action. Never commit the handoff; if a
-commit happens in the same turn, `git reset -- docs/plans .plans .claude`.
-In a cloud session the file is gone with the session, so put the whole
-document in the prompt instead of its path, and say plainly when commits
-are not pushed: they are lost with it.
-Report the file path, the branch and whether it's pushed, how many
-completed items have evidence and how many are `unverified`, how many
-remain and which are parallel, and whether the prompt was copied.
+Leave out a line with nothing real in it. A request for a short summary gets
+at most three instructions. On macOS, offer to copy it with `pbcopy`, or just
+do it when asked. Clearing context is the owner's action.
 
 ## Common Mistakes
 
 | Mistake | Fix |
 |---|---|
-| Writing from memory | Run the Step 1 commands first and quote them |
-| A completed item with no command | It's Remaining, or `unverified` |
-| A commit sha as proof it works | Cite the test or typecheck run |
-| "The plan we discussed" in the prompt | Name the file path |
-| Restating a decision the spec or an ADR already holds | Quote its line and name the file |
-| Answering the open questions | Leave them as options |
-| Parallel items that share a file | Sequential |
-| Committing the handoff or clearing context | Neither is this skill's to do |
+| Writing from memory | Run Step 1 and use its output |
+| "The plan we discussed" | Name the file, or write the fact out |
+| Repeating what the spec or PR already says | Point to it |
+| An unproven item listed as finished | `unverified`, with its command |

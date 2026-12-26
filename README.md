@@ -93,11 +93,12 @@ block headed "House rules from the jz plugin", with the project's own
 
 1. Settle what to build. `/jz:grill` interviews the plan until nothing is
    assumed and, in spec mode, writes a spec of requirements and steps.
-   `/jz:criteria` then writes acceptance criteria for each requirement, seen failing before
-   anything is built. `/jz:review` in audit mode reads the repo without editing it and
+   It then runs `/jz:criteria`, which writes how each requirement will be proven
+   and sees each check fail, and you sign off the design and criteria once.
+   `/jz:review` in audit mode reads the repo without editing it and
    writes a plan file under `docs/plans/`, which is never committed.
 2. Build it. `/jz:implement` builds a spec step or a plan item, running its
-   criteria before, during and after, writing tests first.
+   criteria before and after, and commits each item without pausing.
    `/jz:debug` takes a bug cause first.
 3. Prove it. `/jz:verify` runs the repo's own scripts and ends in a
    Verification block with a `behaviour` row. Without that block nothing is
@@ -159,8 +160,9 @@ steps       know it's     against them                          opinion
 ```
 
 `grill` settles what to build and writes a spec of requirements and steps.
-`criteria` writes how each requirement will be proven, and sees each check
-fail before anything is built. `implement` builds a step at a time against
+It runs straight into `criteria`, which writes how each requirement will be
+proven and sees each check fail before anything is built; you sign off both at
+once. `implement` builds a step at a time against
 those criteria, `verify` gates every done claim, `pr` ships it as a draft
 PR structured by requirement, and `review` gives an independent read.
 `handoff` carries the state when the work moves to another session. For
@@ -182,11 +184,11 @@ itself, and each step still passes the gates.
 |---|---|
 | `grill` | Interview a plan until nothing is assumed; in spec mode write the spec (requirements, decisions, vertical-slice steps), the glossary, ADRs and standing orders as decisions land |
 | `criteria` | Write acceptance criteria per requirement (scenario, what counts as passing, and a test, command, drive or inspection check), run each once to see it fail, and get the owner's sign-off |
-| `implement` | Build a spec step or plan item: see its criteria fail, write tests first, build the least change, record each criterion's status, checkpoint per item |
+| `implement` | Build a spec step or plan item: see its criteria fail, write tests first, build the least change, record each criterion's status, commit per item, stop only for a decision that is yours or a check that will not pass |
 | `verify` | The completion gate: runs the repo's own scripts cheapest first, pastes output and exit codes, names the commit they ran on, reports one row per concern and per criterion and the behaviour level reached, and raises coverage to a threshold with the per-file table |
 | `pr` | Verify, commit, push and open a draft PR with a body written from the diff, structured by requirement when there is a spec; ready only when asked and when verify, CI and a fresh review all pass on the head; rebase when the default branch moves; clean up after the merge |
 | `review` | Change review by someone other than the author, with design, maintainability, guard-deletion and criteria lenses that always report; audit mode for a whole repo or a plan, fanned out to personas into a plan file; the PR comment and red-CI sweep; an adversarial mode across two model families |
-| `handoff` | Write a resumable handoff when work moves to another session or a person, with decisions read from the spec and ADRs rather than from memory |
+| `handoff` | One paste-ready prompt when work moves to another session or a person, written from git and the files on disk, with unproven work marked `unverified` |
 
 #### Task
 

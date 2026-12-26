@@ -1,6 +1,6 @@
 ---
 name: criteria
-description: Use when a spec's requirements need acceptance criteria, scenarios and checks written before any building starts, or when a requirement changed and its criteria must follow. Triggers on requests like "write the criteria", "how will we know it works", "define done", "add criteria for R3", "R2 changed, update its criteria", "write the evals", or when grill hands back a spec with an empty Criteria section, or implement stops on a requirement with no criterion.
+description: Use when a spec's requirements need acceptance criteria, scenarios and checks written before any building starts, or when a requirement changed and its criteria must follow. Triggers on requests like "write the criteria", "how will we know it works", "define done", "add criteria for R3", "R2 changed, update its criteria", "write the evals", or when grill has settled every decision in a spec, or implement stops on a requirement with no criterion.
 ---
 
 # criteria
@@ -77,6 +77,8 @@ pnpm test -- -t "tampered cookie"; echo "exit=$?"
 ### Step 5: Sign-off
 
 Show the table and the seam per requirement, and wait for the owner's yes.
+When `grill` started this, its Step 6 shows them with the design, and one yes
+covers both.
 In a cloud session, commit and push the spec first, as the `pr` skill's
 Cloud session section says under Waiting on the owner.
 On a yes, set the spec's status line to `criteria signed off <YYYY-MM-DD>`.

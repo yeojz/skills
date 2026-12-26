@@ -28,7 +28,7 @@ Glossary: `CONTEXT.md`. ADRs: `docs/adr/`.
 
 ## Criteria
 
-<Written by the `criteria` skill. Leave empty in `grill`.>
+<Written by the `criteria` skill once every decision is settled.>
 
 ## Steps
 

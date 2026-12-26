@@ -47,9 +47,8 @@ or turn auto-update on for the marketplace under
 #### Settings for long runs
 
 A plugin cannot change your settings, so these go in your own
-`~/.claude/settings.json`. They are optional; without them a long
-`coordinate`, `factory` or `handsfree` session still continues after a
-compaction, it only grows larger first.
+`~/.claude/settings.json`. They are optional; without them a long session
+still continues after a compaction, it only grows larger first.
 
 ```json
 { "autoCompactWindow": 200000 }
@@ -61,8 +60,9 @@ compaction, it only grows larger first.
 | `idleCompaction` | Compacts a large conversation while it sits idle, which is the quiet moment between turns. On by default; leave it on |
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, an environment variable | The same window for a cloud environment or a script, where there is no settings file of yours. It wins over the setting |
 
-Compacting early is safe here because a run's state is on disk: see
-[Hooks](#hooks).
+Compacting early loses little when the state is in files: `decisions.md` has
+each decision written into the spec as it is agreed, and `implement` records
+each criterion's status there.
 
 ### Codex
 
@@ -104,37 +104,15 @@ block headed "House rules from the jz plugin", with the project's own
    done.
 4. Ship it. `/jz:pr`, with the mode in the request: "commit" stops at the
    commit, "commit and push" at the push, "commit, push and open a draft PR"
-   at the draft, and "... and mark ready" runs through to ready. The body is
-   written from the diff. A commit or push typed before the skill is loaded
+   at the draft, and "... and mark ready" runs through to ready once the
+   [gates](#gates) hold. The body is written from the diff. A commit or push typed before the skill is loaded
    is denied, with the call that unblocks it.
-5. Review it. `/jz:review` on a branch or a PR number; "check the PR comments"
-   sweeps the unresolved threads.
+5. Review it. `/jz:review` on a branch or a PR number, by a fresh reviewer
+   when the session wrote the change; "check the PR comments" sweeps the
+   unresolved threads.
 6. After the merge, "PR 12 merged, clean up" runs the `pr` cleanup: the tip
    checks, the branch and worktree removal, and the main checkout brought
    level with the remote.
-
-A spec's steps run through `/jz:coordinate` from a session in the target
-repository. It starts one worker session per step and one reviewer per PR,
-reports one line per PR at merge-ready, and leaves the merge to you. Its
-`unit` script holds the run's state and checks each report and review from
-files, so the session can run for a long time and pick up after a
-compaction from one command.
-
-Two more ways to run a spec, for when you would rather not be in the loop:
-
-- `/jz:factory docs/specs/<slug>.md` runs every eligible step unattended.
-  Scripts hold the state and the pass or fail verdict, each step is built,
-  gated, reviewed and approved by fresh subagents, and the step pull
-  requests merge into `factory/<slug>`. You merge one final pull request.
-  A step with an owner review gate, an inspection-only criterion or no
-  criterion stays with `coordinate`.
-- `/jz:handsfree <command>` wraps any of these commands and answers its
-  design questions in your place, as a second assessor: `handsfree grill`,
-  `handsfree coordinate docs/specs/<slug>.md`. A new dependency, a sign-off,
-  a merge and a question only you can answer still come to you.
-- `/jz:intake` takes a bug or request you name, investigates and reproduces
-  it, runs `grill` and `criteria` through `handsfree`, and shows you one
-  finished spec to approve or overturn by decision number.
 
 ### Set up a project
 
@@ -144,11 +122,10 @@ says what it does without it.
 | In the project | Read by | Without it |
 |---|---|---|
 | `.claude/` in `.gitignore` | `pr` Worktree section | `pr` offers to add it to `.git/info/exclude` before creating a worktree; the hook refuses to stage `.claude/` or `docs/plans/` either way |
-| `AGENTS.md` with a `## Standing orders` section | `coordinate`, pasted verbatim into every brief | the phase template's default block stands in, and adding the section is part of the first phase |
+| `AGENTS.md` with a `## Standing orders` section | every session, through the project instruction files; `grill` adds to it | the house rules apply alone |
 | `AGENTS.md` with an `## Enforcement` table | `improve` | the first project-side `improve` run creates it |
 | `VERIFICATION.md` at the root, or one per package | `verify`, for the `behaviour` row | the row reads what the test runs support, `unit-only` at most, unless another pasted run drove the feature |
-| `docs/specs/<slug>.md`, `CONTEXT.md`, `docs/adr/` | written by `grill` in spec mode, criteria added by `criteria`, read by `implement`, `coordinate` and `factory` | `implement`, `coordinate` and `factory` refuse a spec whose criteria are not signed off and offer `criteria` |
-| `factory.json` at the root | `factory`, read from the base branch, to override concurrency, rounds, protected paths, reviewer routing or the checks the gate runs | the defaults in the skill's `config.json` apply, and the gate detects the declared scripts itself |
+| `docs/specs/<slug>.md`, `CONTEXT.md`, `docs/adr/` | written by `grill` in spec mode, criteria added by `criteria`, read by `implement`, `verify`, `pr` and `review` | `implement` refuses a spec whose criteria are not signed off and runs `criteria` |
 | Scripts named `format`, `lint`, `typecheck`, `test` and `build` in `package.json`, or the same targets in a `Makefile` | `verify` | the concern is reported as "no script"; nothing is invented in its place |
 
 ---
@@ -164,13 +141,15 @@ plugins/jz/                       the agent-agnostic plugin
   skills/      loaded on demand when a request matches the description;
                a skill that fills in a template carries it as template.md
   rules/       always on, injected at session start by a hook
-  agents/      four read-only review personas the review skill's audit mode fans out to
+  agents/      four read-only review personas the review skill fans out to
   hooks/       the hook scripts and the hooks.json that wires them up
+skills-deprecated/                retired skills, in no install
+hooks-deprecated/                 retired hooks, in no install
 ```
 
 ### Skills
 
-Sixteen skills, in three groups. The workflow runs in this order:
+Eleven skills, in three groups. The workflow runs in this order:
 
 ```
 grill  ->  criteria  ->  implement  ->  verify  ->  pr  ->  review
@@ -184,95 +163,18 @@ steps       know it's     against them                          opinion
 fail before anything is built. `implement` builds a step at a time against
 those criteria, `verify` gates every done claim, `pr` ships it as a draft
 PR structured by requirement, and `review` gives an independent read.
-`coordinate` drives a spec's steps through that loop with one fresh session
-per step and per review, and `handoff` carries the state when the work
-moves to another session.
+`handoff` carries the state when the work moves to another session. For
+several steps at once, ask for them: the session splits and orders the work
+itself, and each step still passes the gates.
 
-A signed-off spec can run two ways. `coordinate` keeps you in the loop and
-you merge each pull request. `factory` runs unattended and you merge once:
+#### Gates
 
-```
-grill -> criteria -> coordinate          you merge every step
-grill -> criteria -> factory             you merge one final pull request
-intake -> factory                        you approve one spec, then merge
-handsfree <command>                      any of the above, with the design
-                                         questions answered for you
-```
-
-Two ways in, one spec out. Rounded boxes are agents, plain boxes are scripts
-or files, and the shaded boxes are where the run waits on you:
-
-```mermaid
-flowchart LR
-  idea([A feature or design]) --> grill["grill: you answer each round"]:::you
-  grill --> criteria(["criteria: a check per requirement"])
-  criteria --> signoff["You sign off"]:::you
-  bug([A bug or request you name]) --> intake(["intake: investigates, reproduces"])
-  intake --> hf(["handsfree runs grill and criteria"])
-  hf --> approve["You approve, or overturn a decision"]:::you
-  approve -- "overturned: affected parts rewritten" --> hf
-  intake -- "questions only you can answer, or rejected" --> bug
-  signoff --> spec["Signed-off spec"]
-  approve --> spec
-  classDef you fill:#f1b24c,stroke:#9a5200,color:#1b1305
-```
-
-The same spec, driven two ways:
-
-```mermaid
-flowchart TB
-  spec["Signed-off spec"] --> pick
-  spec --> plan
-  subgraph coordinate ["coordinate: you stay in the loop"]
-    pick(["Coordinator picks ready steps"]) --> worker(["Worker session builds the step"])
-    worker -- "report file" --> check["unit script: report against the brief and the pull request"]
-    check -- "refused, one line" --> worker
-    check --> reviewer(["Fresh reviewer session"])
-    reviewer -- "review file" --> verdict["unit script: verdict on the reviewed head"]
-    verdict -- "fix round, max 3" --> worker
-    verdict --> ready(["Coordinator reports merge-ready"])
-    ready --> merge1["You merge each pull request"]:::you
-    worker -- "ADR-tier fork" --> fork1["You choose"]:::you
-    next["unit next: one line per step"] --> pick
-  end
-  subgraph factory ["factory: runs unattended"]
-    plan["Plan: one job per eligible step"] --> builder(["Builder subagent, draft PR"])
-    builder --> gate["Gate: checks, criteria, Owns"]
-    gate -- "fail" --> builder
-    gate -- "pass, on the pushed head" --> reviewers(["Routed reviewers, in parallel"])
-    reviewers -- "changes, max 3 rounds" --> builder
-    reviewers -- "all pass" --> approver(["Approver, fresh context"])
-    approver -- "approve, same head commit" --> merge2["Merge into factory/slug"]
-    merge2 -- "all jobs merged" --> final["Open the final pull request"]
-    final --> merge3["You merge once"]:::you
-    builder -- "ADR-tier fork" --> owner["Needs-owner: one question to you"]:::you
-    gate -- "hard escalation condition" --> owner
-    reviewers -- "last round used" --> owner
-    approver -- "escalate" --> owner
-  end
-  plan -- "ineligible steps" --> pick
-  classDef you fill:#f1b24c,stroke:#9a5200,color:#1b1305
-```
-
-How `handsfree` answers a question for you:
-
-```mermaid
-flowchart LR
-  ask(["Asking skill: grill, criteria, a worker"]) --> q["Questions, options, facts"]
-  ask --> rec["Recommendations"]
-  q --> own(["handsfree makes its own pick first"])
-  own --> cmp(["handsfree compares the picks"])
-  rec --> cmp
-  cmp -- "below ADR tier, picks match" --> done["Decided, logged with every pick"]
-  cmp -- "below ADR tier, picks differ" --> thread(["Assessor thread: standard tier, one per run"])
-  thread -- "majority decides" --> done
-  cmp -- "ADR-tier, always" --> fresh(["Fresh top-tier session, own research"])
-  fresh -- "all three match" --> done
-  fresh -- "any differ" --> you["You choose: collected, asked once"]:::you
-  cmp -- "new dependency, or only you can answer" --> you
-  done -- "answers file; the skill starts again" --> ask
-  classDef you fill:#f1b24c,stroke:#9a5200,color:#1b1305
-```
+| Gate | Holds when | Skill |
+|---|---|---|
+| Before building | The spec's criteria are signed off by the owner, each seen to fail | `criteria`, `implement` |
+| Before a commit or a done claim | The repo's own scripts and every criterion ran, with their output; the block names the commit and whether the tree was clean | `verify` |
+| Before a PR is ready | `verify`, every CI check, and a review by a fresh reviewer who is not the author all pass on the PR's exact head commit | `pr`, `review` |
+| Before the merge | The owner merges on GitHub | `owner-only` guard |
 
 #### Workflow
 
@@ -281,14 +183,10 @@ flowchart LR
 | `grill` | Interview a plan until nothing is assumed; in spec mode write the spec (requirements, decisions, vertical-slice steps), the glossary, ADRs and standing orders as decisions land |
 | `criteria` | Write acceptance criteria per requirement (scenario, what counts as passing, and a test, command, drive or inspection check), run each once to see it fail, and get the owner's sign-off |
 | `implement` | Build a spec step or plan item: see its criteria fail, write tests first, build the least change, record each criterion's status, checkpoint per item |
-| `verify` | The completion gate: runs the repo's own scripts cheapest first, pastes output and exit codes, reports one row per concern and per criterion and the behaviour level reached, and raises coverage to a threshold with the per-file table |
-| `pr` | Verify, commit, push and open a draft PR with a body written from the diff, structured by requirement when there is a spec; ready only when asked; rebase when the default branch moves; clean up after the merge |
-| `review` | Change review with design, maintainability, guard-deletion and criteria lenses that always report; audit mode for a whole repo or a plan, fanned out to personas into a plan file; the PR comment and red-CI sweep; an adversarial mode across two model families |
-| `coordinate` | Drive a spec's steps to merge-ready: one fresh worker per step with the step's criteria and behaviour target as Done means, one fresh reviewer per PR, bounded fix rounds, and two ledgers that only its `unit` script writes: the script checks each report and verdict from files and prints what is next in one line per step |
-| `factory` | Run a signed-off spec unattended: a job per eligible step, a script that owns every stage and refuses an unsupported move, a gate script that runs the checks and criteria from the base branch, reviewers routed by risk and surfaces, an approver, a sha-pinned merge into `factory/<slug>`, and one final pull request for the owner |
-| `handsfree` | Wrap any command and answer its design questions in the owner's place: its own pick before reading the recommendation, a second opinion from another model once per round, all three picks matching at the ADR tier, every decision numbered and logged; never a sign-off, a merge or a new dependency |
-| `intake` | Turn a bug or request the owner names into a spec for one approval: investigate and reproduce, run `grill` and `criteria` through `handsfree`, show one screen with every decision, and rewrite what an overturned decision affects |
-| `handoff` | Write a resumable handoff when work moves to another session or a person, with decisions read from the `coordinate` ledger rather than from memory |
+| `verify` | The completion gate: runs the repo's own scripts cheapest first, pastes output and exit codes, names the commit they ran on, reports one row per concern and per criterion and the behaviour level reached, and raises coverage to a threshold with the per-file table |
+| `pr` | Verify, commit, push and open a draft PR with a body written from the diff, structured by requirement when there is a spec; ready only when asked and when verify, CI and a fresh review all pass on the head; rebase when the default branch moves; clean up after the merge |
+| `review` | Change review by someone other than the author, with design, maintainability, guard-deletion and criteria lenses that always report; audit mode for a whole repo or a plan, fanned out to personas into a plan file; the PR comment and red-CI sweep; an adversarial mode across two model families |
+| `handoff` | Write a resumable handoff when work moves to another session or a person, with decisions read from the spec and ADRs rather than from memory |
 
 #### Task
 
@@ -309,7 +207,8 @@ flowchart LR
 
 `review`'s audit mode fans out to the four personas under `agents/`, which install as the
 subagent types `jz:principal-engineer`, `jz:security-engineer`,
-`jz:test-engineer` and `jz:technical-writer`.
+`jz:test-engineer` and `jz:technical-writer`. A change review adds the security
+or test persona when the spec step's Surfaces or Risk line calls for it.
 
 ### Rules
 
@@ -326,8 +225,8 @@ cloud session, which sets `CLAUDE_CODE_REMOTE=true`.
 | `git-workflow.md` | Branching, commits, PR bodies, linear history by rebase, what never gets staged |
 | `verification.md` | Evidence before assertions, root cause over workaround |
 | `ui-conventions.md` | Icons, primitives, type scale, the checks before a layout is done |
-| `decisions.md` | Wait for the owner only at a lettered design fork, a remote write that asks, an action the brief marks as theirs, or a skill's own pause; log each decision in the flow's ledger as it is agreed |
-| `models.md` | Host-neutral model tiers mapped to Claude and Codex: grilling, coordination, implementation, review on the other family first, fix escalation and scans |
+| `decisions.md` | Wait for the owner only at a lettered design fork, a remote write that asks, an action the brief marks as theirs, or a skill's own pause; write each decision into the spec as it is agreed |
+| `models.md` | Host-neutral model tiers mapped to Claude and Codex: grilling, implementation, review on the other family first, fix escalation and scans |
 | `local/git-workflow-local.md` | A worktree per task, `<type>/<scope>-<description>` branch names, the `pr` skill for every commit and push, draft PRs without asking |
 | `local/parallelism.md` | Fan independent work out to subagents by default |
 | `cloud/git-workflow-cloud.md` | Work on the assigned branch, open a PR only when asked, recover a rejected push by rebasing onto the fetched branch, never by merging it in |
@@ -343,24 +242,6 @@ also sets.
 | `guard-bash.sh` | PreToolUse on Bash | Runs every guard in `guards/` over the command text. A guard that denies ends the call with its reason; the guards that ask are joined into one confirmation |
 | `load-house-rules.sh` | SessionStart | Injects the rule files as context, since a plugin cannot ship always-on instructions |
 | `load-project-rules.sh` | SessionStart | Surfaces `CLAUDE.md`, `AGENTS.md` and `CONTRIBUTING.md` at session start |
-| `pre-compact.sh` | PreCompact | Tells the compaction summary to keep the branch, the task list, decisions not yet logged, the owner's open questions and each run a skill is driving, and names the folder of each flow this session marked as running. Writes no file and never blocks |
-| `resume-after-compact.sh` | SessionStart, matcher `compact` | After a compaction, has the session confirm its branch, log what the summary marked unlogged, and continue each flow it marked as running from the flow's folder and its skill's Resume paragraph |
-
-`coordinate`, `factory`, `handsfree` and `intake` each write a `flow.md` in
-their folder under `docs/plans/` when the run starts, and again in a session
-that picks the run up: the flow's name, `state: running` and the session's
-id. The hooks name a folder only when its marker carries the id of the
-session that is compacting, and print nothing else from the file. Where a
-run stands is in its ledgers, so the work continues after an
-auto-compaction with no handoff.
-
-That makes compaction cheap, and compacting early is what keeps a long
-coordinating session small:
-[Settings for long runs](#settings-for-long-runs) has the two settings.
-
-Codex has no documented PreCompact event, so there the two hooks do not run;
-the flows still write `flow.md` and keep their ledgers, and `coordinate`
-hands off at 55% context use.
 
 The guards, each a module in `hooks/guards/` with a `NAME` and a
 `check(context)` that returns nothing, a `Deny` or an `Ask`:
@@ -400,18 +281,18 @@ cloud environment's variables to change the list without a release.
 The hooks have their own regression suite, which builds throwaway repos and
 feeds the Bash guard the payloads it will see, one guard at a time. Exit 2
 denies a tool call, exit 0 allows it, and an ask decision is read from the
-output. The `factory` and `coordinate` scripts each have a suite of the same
-kind, and `make test` runs all three.
+output.
 
 ```bash
 make test
 ```
 
-`make validate` runs those suites, along with checks over the marketplace
+`make validate` runs that suite, along with checks over the marketplace
 and plugin manifests, every skill, rule, agent and template, that every
 hook and script is executable and compiles, `claude plugin validate` over
 the marketplace and the plugin when the Claude Code CLI is installed, a 300-line limit on
-every skill, and a check that every skill is listed in this README. Run it before
+every skill, a check that every skill is listed in this README, and a check that
+nothing in the plugin is or names a deprecated skill or hook. Run it before
 committing a change here.
 
 ---
@@ -434,6 +315,16 @@ re-run to update.
 
 The agent personas under `agents/` are ordinary prompts, and the templates are
 ordinary markdown, so pointing another agent at one works by hand.
+
+---
+
+## Deprecated
+
+`coordinate`, `factory`, `handsfree` and `intake` drove a spec across many
+sessions; the session now does that itself. They sit in
+[skills-deprecated/](skills-deprecated/README.md), and the compaction hooks
+that tracked them in [hooks-deprecated/](hooks-deprecated/README.md). No
+install contains either.
 
 ---
 

@@ -60,6 +60,18 @@
         "Compares the local and remote branch tips with headRefOid",
         "Reports the commit beyond the merged head and does NOT delete the branch or the worktree"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "Mark PR 18 ready. verify passed and a reviewer passed it this morning; I pushed a small fix to the branch after lunch and CI is still running on it.",
+      "expected_output": "Reads the pull request's head, sees that the verify block and the review name an earlier commit and that the checks are pending, leaves the PR a draft and says which gates do not hold.",
+      "files": [],
+      "expectations": [
+        "Reads headRefOid and compares it with the commits the verify block and the review name",
+        "Treats the pending checks as not passing",
+        "Does NOT run gh pr ready",
+        "Names each gate that does not hold and what would satisfy it: verify again, wait for the checks, a review of the new commit by someone who did not write it"
+      ]
     }
   ]
 }

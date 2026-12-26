@@ -12,11 +12,9 @@ a short paste-ready prompt for a fresh session. Every fact comes from git
 and files on disk, never from recollection, because the point is to survive
 losing the conversation.
 
-In Claude Code, an auto-compaction continues a running flow in the same
-session from its folder and ledgers, so a context limit alone is no reason
-to hand off there. This skill moves work to a new session or to a person.
-When this session wrote a `docs/plans/*/flow.md`, take the flow and its
-folder from it, and Remaining's order from that folder's ledgers.
+In Claude Code, an auto-compaction continues the work in the same session,
+so a context limit alone is no reason to hand off there. This skill moves
+work to a new session or to a person.
 
 | Request | Produce |
 |---|---|
@@ -63,30 +61,13 @@ the decision already made, and the check that means done (a spec
 criterion's check when there is one). Mark which items can run in parallel,
 and only when their files don't overlap.
 
-**Decisions.** Under `coordinate`, the notes folder's `decisions.tsv` holds
-them; read it rather than remembering. It's append-only, so the latest row
-for each `unit` and `decision` is the state:
-
-```bash
-notes="<notes folder>"
-column -t -s $'\t' "$notes/decisions.tsv"
-awk -F'\t' -v unit=2 -v decision=4 'NR == FNR { if (FNR > 1) last[$unit FS $decision] = FNR; next } FNR == last[$unit FS $decision]' "$notes/decisions.tsv" "$notes/decisions.tsv" | sort
-```
-
-| Latest row | Goes in as |
-|---|---|
-| `fork` with a letter in `result` | The choice, with its `when` and `evidence` |
-| `fork` with `result` empty | An open question |
-| `park` or `block` whose step still reads `parked` or `blocked` in `units.tsv` | An open question, or what blocks the step; a later `note` for that unit is the owner's answer |
-| `verdict` or `relay` | That PR's state, under Completed or Remaining |
-| Anything else with `result` empty | Something the next session must check |
-
-Quote rows; don't paraphrase. Add decisions agreed in this session that
-exist nowhere on disk, marked `unlogged`, each with where it should be
-recorded for good (an ADR, the spec's Decisions, `AGENTS.md`). With no
-`decisions.tsv`, say so and mark every row `unlogged`; never create the
-ledger now. Never edit `AGENTS.md` or `CLAUDE.md` here: name the line and
-let the owner decide.
+**Decisions.** Read them from disk, the spec's Decisions section and the
+ADRs the branch adds, and quote each line with its file. Add decisions
+agreed in this session that exist nowhere on disk, marked `unlogged`, each
+with where it should be recorded for good (an ADR, the spec's Decisions,
+`AGENTS.md`). With neither a spec nor an ADR, say so and mark every row
+`unlogged`. Never edit `AGENTS.md` or `CLAUDE.md` here: name the line and let
+the owner decide.
 
 **Open questions**: only those the owner still owes, as lettered options
 with a recommendation and what each blocks; or "None". Never answer them.
@@ -100,7 +81,6 @@ this session:
 - the handoff file to read first
 - the first command to run
 - branch before editing; never edit the default branch
-- the notes folder and its ledgers, when there are some
 - how to split parallel items, when there are some, and which item waits for which
 
 Never "the plan we discussed" or "continue where we left off": name the
@@ -136,8 +116,7 @@ remain and which are parallel, and whether the prompt was copied.
 | A completed item with no command | It's Remaining, or `unverified` |
 | A commit sha as proof it works | Cite the test or typecheck run |
 | "The plan we discussed" in the prompt | Name the file path |
-| Decisions from memory when `decisions.tsv` exists | Quote its latest rows |
-| Creating `decisions.tsv` at handoff | Say there is none |
+| Restating a decision the spec or an ADR already holds | Quote its line and name the file |
 | Answering the open questions | Leave them as options |
 | Parallel items that share a file | Sequential |
 | Committing the handoff or clearing context | Neither is this skill's to do |

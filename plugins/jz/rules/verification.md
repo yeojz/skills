@@ -8,6 +8,7 @@
 - Run the repo's own lint, typecheck and test scripts before claiming completion.
 - Re-run the full suite after a fix, not only the single test you were chasing.
 - Never claim CI passes on the strength of a local run.
+- A result proves only the commit it ran on; name that commit, and run again after a new one.
 
 - Root-cause every failure before editing code.
 - Never weaken an assertion to reach green.

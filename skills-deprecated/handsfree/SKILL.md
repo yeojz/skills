@@ -54,7 +54,7 @@ Put these lines in the subagent's brief, and in every phase brief under
 `coordinate`:
 
 ```text
-Your owner is handsfree. Write each round of questions to
+Your owner is handsfree. Read <skill dir>/asking-skills.md first. Write each round of questions to
 <absolute run folder>/round-<N>-questions.md, with no recommendation in it,
 and your recommendations to round-<N>-recommendations.md, starting it with
 a line "Model family: <your model's family without the version, such as Opus
